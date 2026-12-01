@@ -247,6 +247,46 @@ export type TMDBPaginatedResponse<T> = {
   total_results: number;
 };
 
+export const TMDBEpisodeSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  overview: z.string().optional(),
+  episode_number: z.number(),
+  season_number: z.number(),
+  air_date: z.string().nullable().optional(),
+  still_path: z.string().nullable().optional(),
+  runtime: z.number().nullable().optional(),
+  vote_average: z.number().optional(),
+});
+
+export const TMDBSeasonDetailsSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  season_number: z.number(),
+  overview: z.string().optional(),
+  air_date: z.string().nullable().optional(),
+  poster_path: z.string().nullable().optional(),
+  episodes: z.array(TMDBEpisodeSchema),
+});
+
+export type TMDBEpisode = z.infer<typeof TMDBEpisodeSchema>;
+export type TMDBSeasonDetails = z.infer<typeof TMDBSeasonDetailsSchema>;
+
+/** Normalized episode across sources. TMDB fills stillPath, AniList fills stillUrl/url. */
+export interface Episode {
+  id: number;
+  name: string;
+  overview: string;
+  episodeNumber: number;
+  seasonNumber: number;
+  airDate: string | null;
+  stillPath: string | null;
+  stillUrl?: string | null;
+  runtime?: number | null;
+  voteAverage?: number;
+  url?: string;
+}
+
 export interface UnifiedMediaItem {
   id: string;
   type: MediaType;
@@ -288,6 +328,8 @@ export interface UnifiedMediaDetail extends UnifiedMediaItem {
     crew: Array<{ id: number; name: string; job: string; department: string; profilePath: string | null }>;
   };
   videos?: TMDBVideo[];
+  /** Populated per season for TV, or from AniList streamingEpisodes for anime. */
+  episodes?: Episode[];
   images?: {
     backdrops: Array<{ filePath: string; width: number; height: number }>;
     posters: Array<{ filePath: string; width: number; height: number }>;

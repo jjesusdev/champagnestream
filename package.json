@@ -7,7 +7,8 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types",
-    "check:vault": "python3 brain/scripts/check-vault.py"
+    "check:vault": "python3 brain/scripts/check-vault.py",
+    "test": "turbo run test"
   },
   "devDependencies": {
     "prettier": "3.9.6",

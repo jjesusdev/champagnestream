@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { MediaGrid } from "@/components/media/media-grid";
+import { InfiniteGrid } from "@/components/media/infinite-grid";
 import { getCatalogFeed } from "@/lib/server-catalog";
 
 export const metadata: Metadata = {
@@ -7,24 +7,27 @@ export const metadata: Metadata = {
   description: "Browse TV shows ready to be watched",
 };
 
-export const revalidate = 600;
+export const dynamic = "force-dynamic";
 
 interface PageProps {
-  searchParams: { page?: string; sort?: string };
+  searchParams: { sort?: string };
 }
 
 export default async function ShowsPage({ searchParams }: PageProps) {
-  const page = Number.parseInt(searchParams.page ?? "1", 10) || 1;
-  const feed = await getCatalogFeed("shows", page, searchParams.sort);
+  const feed = await getCatalogFeed("shows", 1, searchParams.sort);
 
   return (
     <main className="px-4 pb-16 pt-8 md:px-6 lg:px-8">
-      <MediaGrid
+      <InfiniteGrid
+        kind="shows"
         title="TV Shows"
-        items={feed.items}
-        page={feed.page}
-        totalPages={feed.totalPages}
-        basePath="/shows"
+        sort={searchParams.sort}
+        initialPage={{
+          items: feed.items,
+          page: feed.page,
+          totalPages: feed.totalPages,
+          hasMore: feed.page < feed.totalPages && feed.items.length > 0,
+        }}
       />
     </main>
   );

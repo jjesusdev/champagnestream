@@ -13,7 +13,7 @@ Everything an agent or a human needs to resume this project cold. Read top to bo
 
 1. [[01-Session-State]] — what is true *right now*. Volatile. Read first, always.
 2. [[Architecture-Overview]] — the shape of the system in one screen.
-3. The sprint you are working: [[Sprint-02-Catalog-and-Player]] is next.
+3. The sprint you are working: [[Sprint-02-Catalog-and-Player]] is closed; [[Sprint-03-IPTV-and-Sources]] is next.
 4. [[Environment-and-Gotchas]] — the traps that cost hours. Non-negotiable.
 5. [[Commands]] — copy-paste commands, already correct for this machine.
 
@@ -28,7 +28,7 @@ Everything an agent or a human needs to resume this project cold. Read top to bo
 
 ### Sprints
 - [[Sprint-01-Foundation]] — complete, with evidence
-- [[Sprint-02-Catalog-and-Player]] — next
+- [[Sprint-02-Catalog-and-Player]] — closed
 - [[Sprint-03-IPTV-and-Sources]]
 - [[Sprint-04-Party-and-Polish]]
 - [[Sprint-05-Hardening-and-Deploy]]
@@ -43,6 +43,7 @@ Everything an agent or a human needs to resume this project cold. Read top to bo
 - [[ADR-0007-eslint10-and-toolchain-pins]]
 - [[ADR-0008-native-obsidian-vault]]
 - [[ADR-0009-anilist-first-class-source]]
+- [[ADR-0010-no-grid-virtualization]]
 
 ### Operations
 - [[Environment-and-Gotchas]] — PATH, Postgres, port kills, env duplication

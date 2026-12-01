@@ -103,6 +103,12 @@ Prisma and esbuild need post-install scripts. `pnpm approve-builds --all` once p
 
 `next/font` requests to `fonts.gstatic.com` fail in this sandbox. Build and runtime still work (fallback fonts); the log noise is not a bug in the app.
 
+## 8c-bis. `next/image` rejects third-party hosts
+
+AniList episode thumbnails come from whatever CDN the streaming site uses (`img1.ak.crunchyroll.com`, HIDIVE, YouTube). `next/image` throws `Invalid src prop ... hostname is not configured` and takes the whole page down with it.
+
+Do not maintain an allowlist per provider — it grows every season. Use `unoptimized` on stills that are already ~300px and come from an unknown host. TMDB and AniList CDN images stay optimized because both hosts are configured in `next.config` and both actually benefit.
+
 ## 8d. Never run `pnpm build` while `next dev` is live
 
 The build writes to the same `.next` directory the dev server is reading. Afterward the dev server throws:

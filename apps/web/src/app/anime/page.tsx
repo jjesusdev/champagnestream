@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { MediaGrid } from "@/components/media/media-grid";
+import { InfiniteGrid } from "@/components/media/infinite-grid";
 import { getAnimeFeed } from "@/lib/server-catalog";
 
 export const metadata: Metadata = {
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 interface PageProps {
-  searchParams: { page?: string; sort?: string };
+  searchParams: { sort?: string };
 }
 
 const SORTS = [
@@ -23,11 +23,8 @@ const SORTS = [
 ];
 
 export default async function AnimePage({ searchParams }: PageProps) {
-  const page = Number.parseInt(searchParams.page ?? "1", 10) || 1;
   const sort = searchParams.sort ?? "trending";
-  const feed = await getAnimeFeed(page, sort);
-
-  const basePath = sort === "trending" ? "/anime" : `/anime?sort=${sort}`;
+  const feed = await getAnimeFeed(1, sort);
 
   return (
     <main className="px-4 pb-16 pt-8 md:px-6 lg:px-8">
@@ -52,13 +49,17 @@ export default async function AnimePage({ searchParams }: PageProps) {
         })}
       </nav>
 
-      <MediaGrid
+      <InfiniteGrid
+        kind="anime"
         title="Anime"
-        items={feed.items}
+        sort={sort}
         emptyMessage="AniList returned nothing. Check the network or the rate limit."
-        page={feed.page}
-        totalPages={feed.totalPages}
-        basePath={basePath}
+        initialPage={{
+          items: feed.items,
+          page: feed.page,
+          totalPages: feed.totalPages,
+          hasMore: feed.page < feed.totalPages && feed.items.length > 0,
+        }}
       />
     </main>
   );

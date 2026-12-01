@@ -1,8 +1,10 @@
 import {
   getMovieDetails,
+  getSeasonDetails,
   getTVDetails,
   mapMovieToUnified,
   mapTVToUnified,
+  type Episode,
   type UnifiedMediaDetail,
 } from "@repo/catalog";
 import { getAnimeDetail } from "./server-catalog";
@@ -39,5 +41,35 @@ export async function loadDetail(kind: MediaKind, id: string): Promise<UnifiedMe
   } catch (error) {
     console.error("[media] detail fetch failed:", error);
     return null;
+  }
+}
+
+/**
+ * TV episodes per season. Anime does not go through here — AniList ships
+ * `streamingEpisodes` on the detail payload itself, so the page reads those
+ * directly and no second round-trip is needed.
+ */
+export async function loadSeasonEpisodes(tvId: string, seasonNumber: number): Promise<Episode[]> {
+  if (!hasTmdbKey()) return [];
+
+  const numeric = Number.parseInt(tvId, 10);
+  if (!Number.isFinite(numeric)) return [];
+
+  try {
+    const season = await getSeasonDetails(numeric, Math.max(0, seasonNumber));
+    return season.episodes.map((episode) => ({
+      id: episode.id,
+      name: episode.name,
+      overview: episode.overview ?? "",
+      episodeNumber: episode.episode_number,
+      seasonNumber: episode.season_number,
+      airDate: episode.air_date ?? null,
+      stillPath: episode.still_path ?? null,
+      runtime: episode.runtime ?? null,
+      voteAverage: episode.vote_average,
+    }));
+  } catch (error) {
+    console.error("[media] season fetch failed:", error);
+    return [];
   }
 }

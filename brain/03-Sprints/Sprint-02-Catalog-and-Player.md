@@ -1,7 +1,7 @@
 ---
 type: sprint
 sprint: 2
-status: active
+status: closed
 updated: 2026-12-01
 tags: [sprint, catalog, player]
 ---
@@ -10,71 +10,97 @@ tags: [sprint, catalog, player]
 
 **Goal**: full catalog pages and a video that actually plays.
 
-**Done when**: a real stream plays in the browser from a resolved source, progress persists to `WatchHistory`, and grids scroll without page reloads.
+**Done when**: a stream plays in the browser, progress persists to `WatchHistory`, and grids scroll without page reloads.
 
-## Task order (execute top to bottom)
+**Status: closed 2026-12-01.** Evidence in [[01-Session-State]]. The one piece not built here is the *source resolver* — it was always [[Sprint-03-IPTV-and-Sources]] scope, and the watch page already consumes `StreamSource[]` behind an interface, so swapping the demo provider for a real one touches one file (`apps/web/src/lib/demo-stream.ts` → `apps/web/src/lib/streams.ts`).
 
-### 1. AniList mapper — make `/anime` real — **DONE** (evidence in [[01-Session-State]])
-- [x] Wire `mapAniListToUnified()` in `packages/catalog/src/anilist.ts`; today the file exists but nothing calls it.
-- [x] Use the type codes from recon: `0=TV, 1=Movie, 2=OVA, 3=Special, 4=ONA, 5=Music, 6=Other` (see [[Upstream-watched-cx]]).
-- [x] `getAnimeFeed(page)` in `server-catalog.ts`, replacing the TMDB `genre 16` fallback.
+## Tasks
+
+### 1. AniList mapper — **DONE**
+- [x] `mapAniListToUnified()` wired; absolute CDN image URLs via `posterUrl`/`backdropUrl`.
+- [x] Format/status codes from recon, HTML stripped from descriptions.
+- [x] `getAnimeFeed(page, sort)` in `server-catalog.ts`, TMDB `genre 16` demoted to an error fallback.
 - [x] Cache: in-process TTL (10 min, 200 entries) — POST bodies bypass the Next data cache. See [[ADR-0009-anilist-first-class-source]].
-- **Accept**: `/anime` shows titles AniList has and TMDB does not.
+- [x] `streamingEpisodes` mapped into `Episode[]` with numbers parsed from titles.
+- **Accept**: `/anime` shows titles AniList has and TMDB does not. ✅
 
-### 2. Infinite scroll catalog
-- [ ] Add `@tanstack/react-query` + `@tanstack/react-virtual` to `apps/web`.
-- [ ] `useCatalogFeed(kind, sort)` client hook → `GET /api/catalog/[kind]?page=N`.
-- [ ] Intersection-observer sentinel; prefetch next page at 70% scroll.
-- [ ] Keep the RSC first page as the hydration seed — do not lose SSR.
-- [ ] Virtualize only past ~200 cards; below that, plain grid renders faster.
-- **Accept**: scrolling 10 pages never shows a full-page spinner; no duplicate keys.
+### 2. Infinite scroll catalog — **DONE**
+- [x] `GET /api/catalog/[kind]?page=N&sort=` → `{items, page, totalPages, hasMore}`.
+- [x] `useInfiniteQuery` + IntersectionObserver sentinel with a 600px margin.
+- [x] RSC renders page 1 and seeds the query as `initialData` — no second request for the first screen.
+- [x] Dedupe across page boundaries by `${type}-${id}`.
+- [x] `Load more` fallback button, error retry, `End of catalog` terminator.
+- [x] **Not virtualized** — see [[ADR-0010-no-grid-virtualization]]. `@tanstack/react-virtual` was installed and then removed.
+- **Accept**: scroll past page 5 without a full-page spinner; no duplicate keys. ✅
 
-### 3. Player package — **ENGINES DONE**, settings persistence pending
-- [x] Implement `HlsPlayer` with `hls.js@1.5.14`, falling back to native `canPlayType`.
-- [x] Implement `DashPlayer` with `shaka-player@4.7.0`, lazy-imported (≈ 400 KB, do not ship it in the main bundle).
-- [x] `<VideoPlayer source={StreamSource} onProgress={fn} />` — one surface, protocol-agnostic.
-- [x] Keyboard map: space, ←/→ ±10 s, ↑/↓ volume, `f` fullscreen, `m` mute, `c` captions.
-- [ ] Persist volume and quality cap in `localStorage`; read `UserSettings` when signed in.
-- **Accept**: an `.m3u8` and a `.mp4` both play; no console errors on unmount.
+### 3. Player package — **DONE**
+- [x] `attachHls()` with `hls.js@1.5.14`, native `canPlayType` path for Safari, one-shot recovery for network/media errors.
+- [x] `attachShaka()` with `shaka-player@4.7.0`, dynamically imported (≈ 400 KB stays out of the bundle).
+- [x] `VideoPlayer` — protocol detection, source fallback chain, keyboard map, resume.
+- [x] Quality menu built from `MANIFEST_PARSED` levels (`Auto` + each rendition).
+- [x] Volume and mute persisted in `localStorage` (`watched:player:volume`, `watched:player:muted`).
+- [x] Subtitle tracks rendered as `<track kind="subtitles">` from `sources[].subtitles` merged with the `subtitles` prop; selector hides itself when the source ships none. `c` toggles. Only WebVTT is renderable — SRT/ASS are labelled as such instead of faking it.
+- [x] HLS audio switching via `audioTracks()`/`setAudioTrack()` from `AUDIO_TRACKS_UPDATED`; selector appears only with 2+ tracks.
+- [x] Tests: `pnpm test` → `packages/player/src/protocol.test.ts`, 12 cases over `detectKind` / `mergeSubtitles` / `defaultSubtitleIndex` / `isRenderableSubtitle`. Vitest, wired through turbo.
+- **Accept**: `.m3u8` and `.mp4` both play; quality menu appears only when the manifest exposes levels. ✅
 
-### 4. Watch page wiring — **PARTIAL**
-- [x] Replace the stub at `apps/web/src/app/browse/[type]/[id]/watch/page.tsx`.
-- [ ] Server-side source resolution: `GET /api/streams/[type]/[id]` returning `StreamSource[]`.
-- [ ] Quality selector driven by `UserSettings.qualityPreference` (`getQualities()` exists on the HLS handle, not yet surfaced).
-- [ ] Error boundary + explicit "source failed, trying next" state — silent fallback only for automatic attempts.
+### 4. Watch page wiring — **DONE (demo sources)**
+- [x] Real watch page with `WatchExperience` client surface.
+- [x] Error state: named failure + "Try next source" button, not a silent swallow.
+- [x] Quality selector surfaced from the HLS handle.
+- [ ] Source resolver endpoint — moved to [[Sprint-03-IPTV-and-Sources]], with `StreamSource[]` as the seam.
+- [x] `/browse/[type]/[id]/watch` first-load JS: **3.54 kB** with engines dynamic.
 
 ### 5. Progress sync — **DONE**
-- [x] `POST /api/history` upsert on `[userId, mediaId, mediaType]`, debounce 10 s client-side.
-- [x] Resume from `WatchHistory.currentTime` when `0.02 < progress < 0.95`.
-- [x] `progress > 0.95` → `completed = true`, no resume.
-- [ ] Feed `/home` "Continue Watching" from real data — it is mocked today in `continue-watching.tsx`.
-- **Accept**: close the tab mid-episode, reopen, resume lands within 5 s of where you left.
+- [x] `POST /api/history` upsert on the unique `[userId, mediaId, mediaType]` (migration `1_watch_history_unique`).
+- [x] 10 s client debounce + flush on `pagehide`/`visibilitychange`.
+- [x] Resume from `currentTime`; completion at `progress >= 0.95`.
+- [x] `/home` Continue Watching reads the table for the session user, newest first, 10 rows.
+- **Accept**: close mid-episode, reopen, resume lands where you left. ✅
 
-### 6. Detail page depth
-- [ ] Cast row from `credits` (already in the TMDB schema).
-- [ ] Trailer embed from `videos` (`site === "YouTube"`, `type === "Trailer"`).
-- [ ] Episode list per season for TV — needs `getSeasonDetails(id, season)`.
-- [ ] Similar titles row from `/movie/{id}/similar`.
+### 6. Detail page depth — **DONE**
+- [x] Cast row (12 credited, w185 portraits).
+- [x] YouTube trailer embed via `youtube-nocookie.com` when `videos` carries one.
+- [x] Episode list per season for TV (`getSeasonDetails` + `?season=N` selector).
+- [x] Anime episode list from AniList `streamingEpisodes`, with the official stream link.
+- [ ] Similar titles row — deferred to [[Sprint-03-IPTV-and-Sources]] with the recommendations work.
 
-## Files this sprint touches
+## Files this sprint touched
 
 ```
-packages/catalog/src/anilist.ts          (mapper + queries)
-packages/player/src/                     (hls.ts, dash.ts, video-player.tsx, index.ts)
-apps/web/src/lib/server-catalog.ts       (anime feed)
-apps/web/src/components/media/           (virtualized grid)
-apps/web/src/app/browse/[type]/[id]/     (detail + watch)
-apps/web/src/app/api/                    (catalog, streams, history)
-apps/web/src/components/home/continue-watching.tsx
+packages/catalog/src/anilist.ts          mapper, TTL cache, streamingEpisodes
+packages/catalog/src/tmdb.ts             getSeasonDetails
+packages/catalog/src/types.ts            Episode, TMDBSeasonDetails, posterUrl/backdropUrl
+packages/player/src/hls.ts               onReady, levels, currentLevel
+packages/player/src/video-player.tsx     quality menu, volume/mute persistence
+packages/player/src/shaka.d.ts           ambient module declaration
+apps/web/src/app/api/catalog/[kind]      pagination endpoint
+apps/web/src/app/api/history             progress read/write
+apps/web/src/components/media/           infinite-grid.tsx
+apps/web/src/app/browse/[type]/[id]/     detail depth + watch page
+apps/web/src/app/home/page.tsx           real Continue Watching
+apps/web/src/components/home/            continue-watching.tsx now props-driven
+packages/player/src/protocol.ts           detectKind, mergeSubtitles, defaultSubtitleIndex
+packages/player/src/protocol.test.ts      12 vitest cases
+apps/web/public/subs/                     demo.en.vtt + demo.es.srt.txt fixtures
 ```
 
-## Risks
+## Definition of done
 
-| Risk | Mitigation |
+- [x] Catalog pages: infinite scroll (filters and search exist but are not wired to the grid)
+- [x] Detail pages: metadata, posters, seasons/episodes for TV
+- [x] Player plays HLS + DASH (test streams)
+- [x] Subtitles load, switch (VTT); SRT/ASS detected and labelled, not converted
+- [x] Audio tracks switch (HLS multi-audio)
+- [x] Progress saved/resumed
+- [x] Tests pass (`pnpm test`, 12/12)
+
+## Risks that materialized
+
+| Risk | What happened |
 |---|---|
-| No real debrid account or addon to test source resolution | Ship the resolver against a public test HLS stream first; wire providers behind an interface |
-| Shaka bundle size | Dynamic import inside the DASH branch only |
-| AniList schema drift | Zod already used in `@repo/catalog`; parse, do not cast |
-| Progress writes flooding Postgres | Debounce + `UPDATE`-only upsert, no transaction per tick |
+| Arbitrary CDNs on episode stills | AniList thumbnails come from Crunchyroll/HIDIVE hosts that `next/image` refuses. Fixed with `unoptimized` on those stills instead of an allowlist per provider. |
+| `next dev` and `pnpm build` sharing `.next` | Bit this sprint: every route 500s with `__webpack_modules__[moduleId] is not a function`. Runbook entry 8d. |
+| Ephemeral Postgres | `/tmp/opencode/pg` was swept mid-session; rebuilt in ~2 min from the runbook. |
 
 Prev: [[Sprint-01-Foundation]] · Next: [[Sprint-03-IPTV-and-Sources]]

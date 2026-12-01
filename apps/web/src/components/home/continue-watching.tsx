@@ -1,95 +1,49 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, PlayCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@repo/ui/lib/utils";
+import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useRef, useCallback } from "react";
+import { useCallback, useRef, useState } from "react";
+import { cn } from "@repo/ui/lib/utils";
 
-interface ContinueWatchingItem {
-  id: string;
+/**
+ * Server-fed rail. The DB decides *which* titles and how far along; this
+ * component only owns the horizontal scroll affordances.
+ */
+
+export interface ContinueWatchingItem {
+  mediaId: string;
+  /** URL segment used by /browse. */
+  kind: "movie" | "tv" | "anime";
   title: string;
-  poster_path: string | null;
-  backdrop_path: string | null;
-  progress: number; // 0-100
-  currentTime: number; // seconds
-  duration: number; // seconds
-  episode?: {
-    season: number;
-    number: number;
-    title: string;
-  };
-  mediaType: "movie" | "tv" | "anime";
+  poster: string | null;
+  backdrop: string | null;
+  /** 0..1 */
+  progress: number;
+  currentTime: number;
+  duration: number;
+  seasonNumber: number | null;
+  episodeNumber: number | null;
 }
 
-const MOCK_CONTINUE: ContinueWatchingItem[] = [
-  {
-    id: "1",
-    title: "Dune: Part Two",
-    poster_path: "/4ZQoQ5OeTHI2gsKMwRhb6UStG6y.jpg",
-    backdrop_path: "/4ZQoQ5OeTHI2gsKMwRhb6UStG6y.jpg",
-    progress: 45,
-    currentTime: 5400,
-    duration: 12000,
-    mediaType: "movie",
-  },
-  {
-    id: "2",
-    title: "Breaking Bad",
-    poster_path: "/4ZQoQ5OeTHI2gsKMwRhb6UStG6y.jpg",
-    backdrop_path: "/4ZQoQ5OeTHI2gsKMwRhb6UStG6y.jpg",
-    progress: 72,
-    currentTime: 3600,
-    duration: 5000,
-    episode: { season: 4, number: 6, title: "Cornered" },
-    mediaType: "tv",
-  },
-  {
-    id: "3",
-    title: "Attack on Titan",
-    poster_path: "/4ZQoQ5OeTHI2gsKMwRhb6UStG6y.jpg",
-    backdrop_path: "/4ZQoQ5OeTHI2gsKMwRhb6UStG6y.jpg",
-    progress: 30,
-    currentTime: 1800,
-    duration: 6000,
-    episode: { season: 4, number: 12, title: "Guides" },
-    mediaType: "anime",
-  },
-  {
-    id: "4",
-    title: "The Bear",
-    poster_path: "/4ZQoQ5OeTHI2gsKMwRhb6UStG6y.jpg",
-    backdrop_path: "/4ZQoQ5OeTHI2gsKMwRhb6UStG6y.jpg",
-    progress: 88,
-    currentTime: 2100,
-    duration: 2400,
-    episode: { season: 2, number: 8, title: "The Bear" },
-    mediaType: "tv",
-  },
-  {
-    id: "5",
-    title: "Oppenheimer",
-    poster_path: "/4ZQoQ5OeTHI2gsKMwRhb6UStG6y.jpg",
-    backdrop_path: "/4ZQoQ5OeTHI2gsKMwRhb6UStG6y.jpg",
-    progress: 15,
-    currentTime: 2700,
-    duration: 18000,
-    mediaType: "movie",
-  },
-];
+interface ContinueWatchingProps {
+  items: ContinueWatchingItem[];
+}
 
-export function ContinueWatching() {
+function formatClock(seconds: number) {
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+}
+
+export function ContinueWatching({ items }: ContinueWatchingProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showLeftArrow, setShowLeftArrow] = useState(false);
-  const [showRightArrow, setShowRightArrow] = useState(true);
+  const [showRightArrow, setShowRightArrow] = useState(items.length > 3);
 
-  const scrollLeft = useCallback(() => {
-    scrollRef.current?.scrollBy({ left: -320, behavior: "smooth" });
-  }, []);
-
-  const scrollRight = useCallback(() => {
-    scrollRef.current?.scrollBy({ left: 320, behavior: "smooth" });
+  const scrollBy = useCallback((delta: number) => {
+    scrollRef.current?.scrollBy({ left: delta, behavior: "smooth" });
   }, []);
 
   const handleScroll = useCallback(() => {
@@ -100,116 +54,134 @@ export function ContinueWatching() {
     setShowRightArrow(scrollLeft + clientWidth < scrollWidth - 10);
   }, []);
 
-  return (
-    <section className="relative" aria-labelledby="continue-watching-heading">
-      <div className="flex items-center justify-between mb-4">
+  if (items.length === 0) {
+    return (
+      <section aria-labelledby="continue-watching-heading" className="space-y-3">
         <h2 id="continue-watching-heading" className="font-display text-2xl font-bold text-white">
           Continue Watching
         </h2>
+        <div className="rounded-xl border border-watched-border bg-watched-card/40 p-8 text-center">
+          <p className="text-white/60">
+            Nothing in progress. Play something and it will wait for you here.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="relative" aria-labelledby="continue-watching-heading">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 id="continue-watching-heading" className="font-display text-2xl font-bold text-white">
+          Continue Watching
+        </h2>
+        <span className="text-xs text-white/40">{items.length} in progress</span>
       </div>
 
       <div className="relative">
-        {showLeftArrow && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1/2 z-10 bg-watched-dark/80 hover:bg-watched-dark border-watched-border rounded-full shadow-lg"
-            onClick={scrollLeft}
+        {showLeftArrow ? (
+          <button
+            type="button"
+            onClick={() => scrollBy(-340)}
             aria-label="Scroll left"
+            className="absolute left-0 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-watched-border bg-watched-dark/90 p-2 shadow-lg"
           >
-            <ChevronLeft className="w-5 h-5 text-white" />
-          </Button>
-        )}
+            <ChevronLeft className="h-5 w-5 text-white" />
+          </button>
+        ) : null}
 
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="flex gap-4 overflow-x-auto scrollbar-hide pb-4 scroll-smooth"
-          style={{ scrollPaddingLeft: "1rem", scrollPaddingRight: "1rem" }}
+          className="scrollbar-hide flex gap-4 overflow-x-auto scroll-smooth pb-4"
         >
-          {MOCK_CONTINUE.map((item) => (
-            <ContinueCard key={item.id} item={item} />
+          {items.map((item) => (
+            <ContinueCard key={`${item.mediaId}-${item.kind}`} item={item} />
           ))}
         </div>
 
-        {showRightArrow && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-10 bg-watched-dark/80 hover:bg-watched-dark border-watched-border rounded-full shadow-lg"
-            onClick={scrollRight}
+        {showRightArrow ? (
+          <button
+            type="button"
+            onClick={() => scrollBy(340)}
             aria-label="Scroll right"
+            className="absolute right-0 top-1/2 z-10 -translate-y-1/2 translate-x-1/2 rounded-full border border-watched-border bg-watched-dark/90 p-2 shadow-lg"
           >
-            <ChevronRight className="w-5 h-5 text-white" />
-          </Button>
-        )}
+            <ChevronRight className="h-5 w-5 text-white" />
+          </button>
+        ) : null}
       </div>
     </section>
   );
 }
 
-interface ContinueCardProps {
-  item: ContinueWatchingItem;
-}
-
-function ContinueCard({ item }: ContinueCardProps) {
-  const formatTime = (seconds: number) => {
-    const hrs = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
-  };
-
+function ContinueCard({ item }: { item: ContinueWatchingItem }) {
+  const percent = Math.round(Math.min(1, Math.max(0, item.progress)) * 100);
   const remaining = item.duration - item.currentTime;
-  const remainingStr = remaining > 0 ? `${formatTime(remaining)} left` : "Finished";
+  const still = item.backdrop ?? item.poster;
+  const watchHref = `/browse/${item.kind}/${item.mediaId}/watch`;
 
   return (
-    <Link href={`/browse/${item.mediaType === "tv" ? "tv" : "movie"}/${item.id}`} className="group relative flex-shrink-0 w-[280px] sm:w-[320px]" aria-label={`Continue ${item.title} - ${item.progress}% watched`}>
-      <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-watched-card">
-        {item.backdrop_path ? (
-          <Image
-            src={`https://image.tmdb.org/t/p/w1280${item.backdrop_path}`}
-            alt={item.title}
-            fill
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
-            sizes="(max-width: 640px) 280px, 320px"
-            loading="lazy"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-white/40">
-            <svg className="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-        <div className="absolute bottom-0 left-0 right-0 p-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium text-white/80 capitalize">{item.mediaType === "anime" ? "Anime" : item.mediaType === "tv" ? "TV Show" : "Movie"}</span>
-            <span className="text-xs text-white/60">{remainingStr}</span>
-          </div>
-          <div className="w-full h-2 bg-white/20 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-watched-red rounded-full transition-all duration-300"
-              style={{ width: `${item.progress}%` }}
+    <div className="group relative w-[280px] shrink-0 sm:w-[320px]">
+      <Link href={watchHref} className="block" aria-label={`Resume ${item.title}`}>
+        <div className="relative aspect-video overflow-hidden rounded-lg bg-watched-card">
+          {still ? (
+            <Image
+              src={still}
+              alt={item.title}
+              fill
+              sizes="(max-width: 640px) 280px, 320px"
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
-          </div>
-          <p className="text-xs text-white/60 mt-1">{item.progress}% watched</p>
-          {item.episode && (
-            <p className="text-xs text-white/70 mt-1">S{item.episode.season}E{item.episode.number} · {item.episode.title}</p>
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-watched-card to-black text-white/30">
+              {item.kind}
+            </div>
           )}
-        </div>
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
-          <Button size="xl" variant="watched" className="gap-2" asChild>
-            <Link href={`/browse/${item.mediaType === "tv" ? "tv" : "movie"}/${item.id}`}>
-              <PlayCircle className="w-6 h-6" />
+
+          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+
+          <div className="absolute inset-x-0 bottom-0 p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-medium capitalize text-white/80">{item.kind}</span>
+              <span className="text-xs text-white/60">
+                {remaining > 0 ? `${formatClock(remaining)} left` : "Finished"}
+              </span>
+            </div>
+            <div
+              className="h-1.5 w-full overflow-hidden rounded-full bg-white/20"
+              role="progressbar"
+              aria-valuenow={percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`${percent}% watched`}
+            >
+              <div className="h-full rounded-full bg-watched-red" style={{ width: `${percent}%` }} />
+            </div>
+            <p className="mt-1 text-[11px] text-white/50">
+              {percent}% watched
+              {item.seasonNumber !== null && item.episodeNumber !== null
+                ? ` · S${item.seasonNumber}E${item.episodeNumber}`
+                : ""}
+            </p>
+          </div>
+
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100">
+            <span className="flex items-center gap-2 rounded-full bg-watched-red px-4 py-2 text-sm font-medium text-white shadow-lg">
+              <Play className="h-4 w-4" />
               Resume
-            </Link>
-          </Button>
+            </span>
+          </div>
         </div>
-      </div>
-      <div className="mt-3 text-left">
-        <h3 className="font-medium text-white truncate group-hover:text-watched-red transition-colors">{item.title}</h3>
-      </div>
-    </Link>
+      </Link>
+      <Link
+        href={`/browse/${item.kind}/${item.mediaId}`}
+        className={cn(
+          "mt-3 block truncate font-medium text-white transition-colors hover:text-watched-red"
+        )}
+      >
+        {item.title}
+      </Link>
+    </div>
   );
 }

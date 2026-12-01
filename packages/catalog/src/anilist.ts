@@ -1,7 +1,7 @@
 // language: TypeScript, file: packages/catalog/src/anilist.ts, target: server (Next.js RSC)
 // AniList GraphQL client. No API key. Rate limit: 90 req/min — cache at the page level.
 
-import type { UnifiedMediaDetail, UnifiedMediaItem } from "./types";
+import type { Episode, UnifiedMediaDetail, UnifiedMediaItem } from "./types";
 
 const ANILIST_API_URL = "https://graphql.anilist.co";
 
@@ -54,6 +54,8 @@ export interface AniListMedia {
   endDate: { year: number | null; month: number | null; day: number | null } | null;
   studios: { nodes: Array<{ name: string }> } | null;
   trailer: { id: string; site: string } | null;
+  /** Detail query only. AniList carries no per-episode numbers, only titles. */
+  streamingEpisodes?: Array<{ title: string; thumbnail: string | null; url: string | null; site: string }> | null;
 }
 
 export interface AniListPage {
@@ -100,6 +102,7 @@ const DETAIL_QUERY = `
   query ($id: Int) {
     Media(id: $id, type: ANIME) {
       ${MEDIA_FIELDS}
+      streamingEpisodes { title thumbnail url site }
       relations {
         edges {
           relationType
@@ -230,6 +233,41 @@ export async function getAnimePage(options: {
   };
 }
 
+/**
+ * AniList exposes streaming links as a flat list with human titles like
+ * "Episode 12 - The Woman Called Yuki". There is no episode number field, so it
+ * is parsed from the title and falls back to the list position. Titles are
+ * stripped of the "Episode N - " prefix because the UI renders the number itself.
+ */
+function mapStreamingEpisodes(media: AniListMedia): Episode[] | undefined {
+  const raw = media.streamingEpisodes;
+  if (!raw || raw.length === 0) return undefined;
+
+  return raw.map((entry, index) => {
+    const numbered = /episode\s*(\d+)/i.exec(entry.title);
+    const anyNumber = /(\d+)/.exec(entry.title);
+    const parsed = numbered?.[1] ?? anyNumber?.[1];
+    const episodeNumber = parsed ? Number.parseInt(parsed, 10) : index + 1;
+
+    const stripped = entry.title
+      .replace(/^episode\s*\d+\s*[-–—:]\s*/i, "")
+      .replace(/^episode\s*\d+\s*/i, "")
+      .trim();
+
+    return {
+      id: index + 1,
+      name: stripped || entry.title,
+      overview: "",
+      episodeNumber: Number.isFinite(episodeNumber) ? episodeNumber : index + 1,
+      seasonNumber: 1,
+      airDate: null,
+      stillPath: null,
+      stillUrl: entry.thumbnail,
+      url: entry.url ?? undefined,
+    };
+  });
+}
+
 export async function getAnimeDetails(anilistId: number): Promise<UnifiedMediaDetail | null> {
   const data = await anilistRequest<{ Media: AniListMedia & { relations?: unknown } | null }>(
     DETAIL_QUERY,
@@ -246,6 +284,7 @@ export async function getAnimeDetails(anilistId: number): Promise<UnifiedMediaDe
     runtime: media.duration ?? undefined,
     numberOfEpisodes: media.episodes ?? undefined,
     status: media.status ?? undefined,
+    episodes: mapStreamingEpisodes(media),
     tagline: media.season && media.seasonYear ? `${media.season} ${media.seasonYear}` : undefined,
     credits: media.studios?.nodes?.length
       ? { cast: [], crew: media.studios.nodes.map((node, index) => ({

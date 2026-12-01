@@ -5,3 +5,11 @@
 export * from "./types";
 export { VideoPlayer } from "./video-player";
 export { useProgressReporter } from "./hooks";
+export {
+  defaultSubtitleIndex,
+  detectKind,
+  isRenderableSubtitle,
+  mergeSubtitles,
+  type ProtocolKind,
+  type SubtitleLike,
+} from "./protocol";

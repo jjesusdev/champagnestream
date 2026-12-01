@@ -10,7 +10,24 @@ const HLS_DEMO: StreamSource = {
   type: "direct",
   quality: "1080p",
   languages: ["en"],
-  subtitles: [],
+  subtitles: [
+    {
+      lang: "en",
+      label: "English (demo)",
+      url: "/subs/demo.en.vtt",
+      default: false,
+      format: "vtt",
+    },
+    {
+      // Deliberately unrenderable: proves the player labels SRT instead of
+      // pretending a browser can display it.
+      lang: "es",
+      label: "Spanish (SRT fixture)",
+      url: "/subs/demo.es.srt.txt",
+      default: false,
+      format: "srt",
+    },
+  ],
   url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
   requiresAuth: false,
 };

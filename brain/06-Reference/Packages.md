@@ -52,6 +52,8 @@ Implemented. Root export: `VideoPlayer`, `useProgressReporter`, all types. Engin
 - `@repo/player/hls` — `attachHls()`, `isHlsSupported()`
 - `@repo/player/shaka` — `attachShaka()`, lazy-imported
 
+`protocol.ts` holds the DOM-free decisions: `detectKind()` (URL → hls/dash/progressive, query-string aware), `mergeSubtitles()` (prop tracks ahead of source tracks, dedupe by URL), `defaultSubtitleIndex()` (first renderable track marked default, else -1), `isRenderableSubtitle()` (WebVTT only). Tests live beside it and run with `pnpm test` (vitest, 12 cases).
+
 `shaka-player` ships an ambient d.ts with no module exports, so `src/shaka.d.ts` declares the narrow surface we call and both `packages/player/tsconfig.json` and `apps/web/tsconfig.json` map the bare specifier to it via `paths`. Remove that mapping and typecheck fails with TS2306.
 
 ## `@repo/sources`, `@repo/iptv`

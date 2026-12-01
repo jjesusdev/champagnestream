@@ -8,6 +8,7 @@ import {
   TMDBPersonSchema,
   TMDBTVSchema,
   TMDBVideoSchema,
+  TMDBSeasonDetailsSchema,
 } from "./types";
 import type {
   Season,
@@ -17,6 +18,7 @@ import type {
   TMDBMovie,
   TMDBPaginatedResponse,
   TMDBPerson,
+  TMDBSeasonDetails,
   TMDBTV,
   TMDBVideo,
   UnifiedMediaDetail,
@@ -168,6 +170,10 @@ export async function getTVDetails(tvId: number): Promise<TMDBTV> {
     `/tv/${tvId}?language=en-US&append_to_response=credits,videos,images,similar,recommendations,watch/providers,external_ids,content_ratings`,
     TMDBTVSchema
   );
+}
+
+export async function getSeasonDetails(tvId: number, seasonNumber: number): Promise<TMDBSeasonDetails> {
+  return fetchTMDB(`/tv/${tvId}/season/${seasonNumber}?language=en-US`, TMDBSeasonDetailsSchema);
 }
 
 export async function getMovieCredits(movieId: number): Promise<{ cast: TMDBPerson[]; crew: TMDBPerson[] }> {

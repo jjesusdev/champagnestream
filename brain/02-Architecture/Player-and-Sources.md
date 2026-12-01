@@ -57,12 +57,13 @@ packages/player/src/hls.ts           attachHls() — native Safari path, hls.js 
                                      network/media error recovery before surfacing
 packages/player/src/shaka.ts         attachShaka() — dynamic import, ~400 KB kept out of the bundle
 packages/player/src/video-player.tsx VideoPlayer — protocol detection by URL, fallback chain,
-                                     keyboard map (space, ←→, ↑↓, f, m), resume on loadedmetadata
+                                     keyboard map (space, ←→, ↑↓, f, m), resume on loadedmetadata,
+                                     quality menu from MANIFEST_PARSED, volume/mute in localStorage
 packages/player/src/hooks.ts         useProgressReporter — one write / 10 s + flush on pagehide
 apps/web/src/app/api/history        POST upsert / GET read, 401 without a session
 ```
 
-Measured: `/browse/[type]/[id]/watch` is 2.33 kB first-load JS — the engines stay out of the initial chunk. Do not move the imports to the top of the file.
+Measured: `/browse/[type]/[id]/watch` is 3.04 kB first-load JS — the engines stay out of the initial chunk. Do not move the imports to the top of the file.
 
 ## Server-side constraint
 
