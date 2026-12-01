@@ -1,0 +1,16 @@
+{
+  "name": "watched",
+  "short_name": "watched",
+  "description": "Movies, Shows, Anime, Live TV ready to be watched",
+  "start_url": "/home",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#ff4a55",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

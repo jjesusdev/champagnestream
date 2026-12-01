@@ -1,0 +1,23 @@
+filters:
+  and:
+    - file.hasTag("sprint")
+views:
+  - type: table
+    name: Sprints
+    order:
+      - file.name
+      - sprint
+      - status
+      - tags
+    sort:
+      - property: sprint
+        direction: ASC
+  - type: table
+    name: Open work
+    filters:
+      and:
+        - 'status != "done"'
+    order:
+      - file.name
+      - sprint
+      - status

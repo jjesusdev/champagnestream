@@ -1,0 +1,313 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  name          String?
+  image         String?
+  passwordHash  String?
+  role          Role      @default(USER)
+  plan          Plan      @default(FREE)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  debridAccounts DebridAccount[]
+  favorites     Favorite[]
+  history       WatchHistory[]
+  settings      UserSettings?
+  stremioAddons StremioAddon[]
+
+  @@index([email])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model DebridAccount {
+  id          String       @id @default(cuid())
+  userId      String
+  type        DebridType
+  token       String       @db.Text
+  refreshToken String?     @db.Text
+  expiresAt   DateTime?
+  username    String?
+  email       String?
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+  @@index([userId])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  mediaId   String
+  mediaType MediaType
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, mediaId, mediaType])
+  @@index([userId])
+  @@index([mediaId, mediaType])
+}
+
+model WatchHistory {
+  id            String   @id @default(cuid())
+  userId        String
+  mediaId       String
+  mediaType     MediaType
+  episodeId     String?
+  seasonNumber  Int?
+  episodeNumber Int?
+  progress      Float    @default(0)
+  currentTime   Int      @default(0)
+  duration      Int      @default(0)
+  completed     Boolean  @default(false)
+  watchedAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@unique([userId, mediaId, mediaType])
+  @@index([mediaId, mediaType])
+  @@index([watchedAt])
+}
+
+model UserSettings {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  theme                 Theme    @default(SYSTEM)
+  language              String   @default("en")
+  autoplay              Boolean  @default(true)
+  skipIntro             Boolean  @default(false)
+  skipCredits           Boolean  @default(false)
+  subtitleLanguage      String   @default("en")
+  subtitleSize          Int      @default(100)
+  subtitleColor         String   @default("white")
+  subtitleBackground    String   @default("transparent")
+  audioLanguage         String   @default("original")
+  playbackSpeed         Float    @default(1.0)
+  qualityPreference     Quality  @default(AUTO)
+  dataSaver             Boolean  @default(false)
+  notificationsEnabled  Boolean  @default(true)
+  emailNotifications    Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model StremioAddon {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  manifestUrl String
+  isEnabled   Boolean  @default(true)
+  priority    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model IPTVSource {
+  id          String   @id @default(cuid())
+  userId      String?
+  name        String
+  type        IPTVSourceType
+  url         String
+  username    String?
+  password    String?  @db.Text
+  epgUrl      String?
+  isEnabled   Boolean  @default(true)
+  isGlobal    Boolean  @default(false)
+  lastSync    DateTime?
+  channelCount Int     @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  channels    IPTVChannel[]
+
+  @@index([userId])
+  @@index([type])
+}
+
+model IPTVChannel {
+  id          String   @id @default(cuid())
+  sourceId    String
+  externalId  String
+  name        String
+  group       String?
+  logo        String?
+  tvgId       String?
+  tvgName     String?
+  tvgLogo     String?
+  tvgShift    String?
+  streamUrl   String
+  referrer    String?
+  userAgent   String?
+  isLive      Boolean  @default(true)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  source IPTVSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  epgEvents EPGEvent[]
+
+  @@index([sourceId])
+  @@index([tvgId])
+  @@index([group])
+  @@index([isActive])
+}
+
+model EPGEvent {
+  id          String   @id @default(cuid())
+  channelId   String
+  title       String
+  description String?  @db.Text
+  startTime   DateTime
+  endTime     DateTime
+  category    String?
+  icon        String?
+  season      Int?
+  episode     Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  channel IPTVChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([channelId])
+  @@index([startTime])
+  @@index([channelId, startTime])
+}
+
+model Party {
+  id          String   @id @default(cuid())
+  hostId      String
+  mediaId     String
+  mediaType   MediaType
+  episodeId   String?
+  currentTime Int      @default(0)
+  isPlaying   Boolean  @default(false)
+  isPublic    Boolean  @default(false)
+  maxUsers    Int      @default(10)
+  password    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  participants PartyParticipant[]
+
+  @@index([hostId])
+  @@index([mediaId, mediaType])
+}
+
+model PartyParticipant {
+  id        String   @id @default(cuid())
+  partyId   String
+  userId    String
+  joinedAt  DateTime @default(now())
+  leftAt    DateTime?
+  isSynced  Boolean  @default(true)
+
+  party Party @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@unique([partyId, userId])
+  @@index([partyId])
+  @@index([userId])
+}
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum Plan {
+  FREE
+  PREMIUM
+}
+
+enum DebridType {
+  REAL_DEBRID
+  ALLDEBRID
+  PREMIUMIZE
+}
+
+enum MediaType {
+  MOVIE
+  TV
+  ANIME
+}
+
+enum Theme {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+enum Quality {
+  AUTO
+  UHD_4K
+  HD_1080P
+  HD_720P
+  SD
+}
+
+enum IPTVSourceType {
+  M3U
+  XTREAM
+}

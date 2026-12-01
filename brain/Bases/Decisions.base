@@ -1,0 +1,23 @@
+filters:
+  and:
+    - file.hasTag("adr")
+views:
+  - type: table
+    name: Decisions
+    order:
+      - file.name
+      - adr
+      - status
+      - date
+    sort:
+      - property: adr
+        direction: ASC
+  - type: table
+    name: By date
+    order:
+      - file.name
+      - date
+      - status
+    sort:
+      - property: date
+        direction: DESC
