@@ -33,7 +33,10 @@ workspace. `portafolio/` is an unrelated Next.js project — do not edit it.
 - Password reset: single-use `VerificationToken` rows (1h TTL),
   `requestPasswordReset` / `resetPassword` in `@repo/auth`, routes
   `/api/auth/forgot-password` + `/api/auth/reset-password`, pages under
-  `/auth/forgot-password` and `/auth/reset-password`.
+  `/auth/forgot-password` and `/auth/reset-password`. Delivery goes through
+  Resend (`packages/auth/src/email.ts`, no extra dependency); without
+  `RESEND_API_KEY`/`EMAIL_FROM` the link is logged in development and production
+  logs an error instead of sending.
 - Turnstile: `apps/web/src/lib/turnstile.ts`, enforced in `POST /api/auth/register`
   when `TURNSTILE_SECRET_KEY` is set; widget in the register page when
   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set.
@@ -51,14 +54,15 @@ Turnstile missing token and failing token both return 400.
 | Types | `pnpm check-types` | 9/9 |
 | Lint | `pnpm lint` | 9/9 |
 | Build | `pnpm build` | 2/2 — `/auth/register` 4.54 kB, `/auth/reset-password` 3.03 kB, shared JS 87.3 kB |
-| Tests | `pnpm test` | 103/103 (12 player + 34 iptv + 57 sources) |
+| Tests | `pnpm test` | 112/112 (12 player + 34 iptv + 57 sources + 9 auth) |
 | Vault | `pnpm check:vault` | clean |
 
 ## Known gaps (not hidden)
 
-1. **Email transport**: password-reset tokens are returned by the API outside
-   production because no SMTP/Resend provider is configured. Production needs
-   one; until then `AUTH_EXPOSE_RESET_TOKEN=true` is the escape hatch.
+1. **Email credentials**: the Resend integration is complete and unit-tested, but
+   `RESEND_API_KEY` and `EMAIL_FROM` are empty. Create a Resend account, verify a
+   domain (or use `onboarding@resend.dev` for testing) and set both variables.
+   `/api/health` reports `email: not_configured` until then.
 2. **OAuth credentials**: Google is configured locally. GitHub and Discord are
    wired but have no client IDs.
 3. **Turnstile keys**: not obtained yet; the check is skipped while the secret is
@@ -70,7 +74,7 @@ Turnstile missing token and failing token both return 400.
 
 ## Next action
 
-1. Provision hosted Postgres (Neon/Supabase) and Upstash Redis.
-2. Import the GitHub repo into Vercel, set env vars, deploy, check `/api/health`.
-3. Add an email provider and switch reset delivery from API response to email.
+1. Create a Resend account and set `RESEND_API_KEY` + `EMAIL_FROM` (local and Vercel).
+2. Provision hosted Postgres (Neon/Supabase) and Upstash Redis.
+3. Import the GitHub repo into Vercel, set env vars, deploy, check `/api/health`.
 4. UI polish + Lighthouse pass.

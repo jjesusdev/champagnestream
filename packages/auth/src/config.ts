@@ -9,6 +9,7 @@ import { compare, hash } from "bcryptjs";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { Role, Plan } from "@prisma/client";
+import { buildPasswordResetUrl, sendPasswordResetEmail } from "./email";
 
 const signInSchema = z.object({
   email: z.string().email(),
@@ -255,13 +256,12 @@ const resetPasswordSchema = z.object({
 });
 
 /**
- * Creates a single-use password reset token.
+ * Creates a single-use password reset token and emails the reset link.
  *
  * The response is intentionally identical for unknown and known emails so the
- * endpoint cannot be used to enumerate accounts. The raw token is only returned
- * outside production (or when AUTH_EXPOSE_RESET_TOKEN=true) because no email
- * transport is configured yet; in production it is withheld and the operator
- * must deliver it out of band.
+ * endpoint cannot be used to enumerate accounts. Outside production (or when
+ * AUTH_EXPOSE_RESET_TOKEN=true) the raw token is also returned so the flow can
+ * be tested without an email provider.
  */
 export async function requestPasswordReset(email: string): Promise<{ token?: string }> {
   const parsed = resetRequestSchema.safeParse({ email });
@@ -286,6 +286,8 @@ export async function requestPasswordReset(email: string): Promise<{ token?: str
     prisma.verificationToken.deleteMany({ where: { identifier: normalized } }),
     prisma.verificationToken.create({ data: { identifier: normalized, token, expires } }),
   ]);
+
+  await sendPasswordResetEmail(normalized, buildPasswordResetUrl(token));
 
   const exposeToken =
     process.env.NODE_ENV !== "production" || process.env.AUTH_EXPOSE_RESET_TOKEN === "true";

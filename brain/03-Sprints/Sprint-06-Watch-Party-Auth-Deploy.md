@@ -26,7 +26,7 @@ Models `Party` and `PartyParticipant` exist. Need WebSocket server for real-time
 ## Auth Completion
 
 - [~] Wire real OAuth apps: Google is configured and working. GitHub and Discord are wired in `packages/auth/src/config.ts` but have no credentials yet (deferred). "Existing email + OAuth" linking uses the Prisma adapter + `signIn` guard.
-- [x] Password reset: `VerificationToken` + single-use 1h tokens (`requestPasswordReset` / `resetPassword` in `@repo/auth`), API routes `/api/auth/forgot-password` and `/api/auth/reset-password`, pages `/auth/forgot-password` and `/auth/reset-password`. Email transport is still missing: the token is returned in non-production only.
+- [x] Password reset: `VerificationToken` + single-use 1h tokens (`requestPasswordReset` / `resetPassword` in `@repo/auth`), API routes `/api/auth/forgot-password` and `/api/auth/reset-password`, pages `/auth/forgot-password` and `/auth/reset-password`. Email delivery via Resend (`packages/auth/src/email.ts`); the API key still has to be provisioned.
 - [x] Turnstile on register — verified server-side in `POST /api/auth/register` (`apps/web/src/lib/turnstile.ts`), enforced when `TURNSTILE_SECRET_KEY` is set; widget renders when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set
 - [x] Rate-limit `POST /api/auth/register` (5/min/IP) and credentials attempts (10/min/IP) — implemented in `lib/ratelimit.ts`
 - [ ] Middleware for `/profile`, `/settings`, `/browse/*/watch` — keep per-page `auth()` guard as real check

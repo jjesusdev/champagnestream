@@ -65,6 +65,7 @@ PostgreSQL (see `brain/05-Ops/Environment-and-Gotchas.md`).
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth (optional) |
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Discord OAuth (optional) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile on register (optional) |
+| `RESEND_API_KEY` / `EMAIL_FROM` | Password reset email delivery via Resend (optional in dev) |
 | `REDIS_URL` | Redis for cache/rate limiting (optional) |
 
 ## Auth
@@ -72,10 +73,12 @@ PostgreSQL (see `brain/05-Ops/Environment-and-Gotchas.md`).
 - **Credentials**: email + password, bcrypt hashes, 8 char minimum.
 - **OAuth**: Google (configured), GitHub and Discord (wired, need credentials).
 - **Password reset**: `/auth/forgot-password` → single-use token in
-  `VerificationToken` (1 hour TTL) → `/auth/reset-password?token=…`.
-  No email transport is configured yet, so outside production the reset token is
-  returned by `POST /api/auth/forgot-password` for testing. Set
-  `AUTH_EXPOSE_RESET_TOKEN=true` to expose it in production too (not recommended).
+  `VerificationToken` (1 hour TTL) → email with a link to
+  `/auth/reset-password?token=…`. Delivery uses Resend
+  (`RESEND_API_KEY` + `EMAIL_FROM`). Without those variables the link is logged
+  to the server console in development; production logs an error instead of
+  sending. Set `AUTH_EXPOSE_RESET_TOKEN=true` to also return the token in the API
+  response (testing only — never in production).
 - **Turnstile**: enforced server-side in `POST /api/auth/register` whenever
   `TURNSTILE_SECRET_KEY` is set. Without it the check is skipped, so local dev
   needs no Cloudflare account.

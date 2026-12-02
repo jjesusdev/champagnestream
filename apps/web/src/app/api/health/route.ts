@@ -4,6 +4,7 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@repo/db/client";
+import { isEmailConfigured } from "@repo/auth";
 import { Redis } from "@upstash/redis";
 import { logger } from "@/lib/logger";
 
@@ -47,6 +48,10 @@ async function checkResolver(): Promise<{ status: "ok" | "degraded" | "down"; la
   }
 }
 
+async function checkEmail(): Promise<{ status: "ok" | "not_configured" }> {
+  return isEmailConfigured() ? { status: "ok" } : { status: "not_configured" };
+}
+
 export async function GET() {
   const [db, redis, resolver] = await Promise.all([checkDb(), checkRedis(), checkResolver()]);
 
@@ -59,7 +64,7 @@ export async function GET() {
     {
       status: overall,
       timestamp: new Date().toISOString(),
-      checks: { db, redis, resolver },
+      checks: { db, redis, resolver, email: await checkEmail() },
     },
     { status: statusCode }
   );
