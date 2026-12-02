@@ -1,17 +1,8 @@
-export interface StreamSource {
-  id: string;
-  name: string;
-  type: "debrid" | "stremio" | "torrent" | "embed" | "iptv" | "direct";
-  quality: "4k" | "1080p" | "720p" | "sd";
-  languages: string[];
-  subtitles: SubtitleTrack[];
-  url: string;
-  requiresAuth: boolean;
-  behaviorHints?: {
-    notWebReady?: boolean;
-    bingeGroup?: string;
-  };
-}
+// Defined in @repo/sources — the resolver's output contract — and re-exported so
+// consumers import one type instead of two shapes that drift.
+import type { StreamSource } from "@repo/sources";
+
+export type { StreamSource };
 
 export interface SubtitleTrack {
   lang: string;

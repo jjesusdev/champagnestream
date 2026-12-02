@@ -29,9 +29,10 @@ Everything an agent or a human needs to resume this project cold. Read top to bo
 ### Sprints
 - [[Sprint-01-Foundation]] — complete, with evidence
 - [[Sprint-02-Catalog-and-Player]] — closed
-- [[Sprint-03-IPTV-and-Sources]]
-- [[Sprint-04-Party-and-Polish]]
-- [[Sprint-05-Hardening-and-Deploy]]
+- [[Sprint-03-IPTV-and-Sources]] — closed
+- [[Sprint-04-Party-and-Polish]] — closed
+- [[Sprint-05-Hardening-and-Deploy]] — closed
+- [[Sprint-06-Watch-Party-Auth-Deploy]]
 
 ### Decisions
 - [[ADR-0001-turborepo-pnpm-monorepo]]
@@ -44,6 +45,7 @@ Everything an agent or a human needs to resume this project cold. Read top to bo
 - [[ADR-0008-native-obsidian-vault]]
 - [[ADR-0009-anilist-first-class-source]]
 - [[ADR-0010-no-grid-virtualization]]
+- [[ADR-0011-resolver-in-process]]
 
 ### Operations
 - [[Environment-and-Gotchas]] — PATH, Postgres, port kills, env duplication

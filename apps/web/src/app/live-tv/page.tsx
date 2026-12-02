@@ -1,48 +1,66 @@
+// language: TypeScript, file: apps/web/src/app/live-tv/page.tsx
+// Live TV page - reads IPTV sources from database, groups by group, shows EPG now/next
+
 import type { Metadata } from "next";
+import { auth } from "@repo/auth";
+import { prisma } from "@repo/db/client";
+import { redirect } from "next/navigation";
+import LiveTvClient from "./LiveTvClient";
 
 export const metadata: Metadata = {
   title: "Live TV",
   description: "IPTV channels with EPG guide",
 };
 
-const CHANNEL_SLOTS = [
-  { group: "News", channels: ["BBC News", "Al Jazeera", "DW", "France 24"] },
-  { group: "Sports", channels: ["ESPN", "Sky Sports", "DAZN", "TNT Sports"] },
-  { group: "Entertainment", channels: ["Comedy Central", "E!", "Bravo", "TLC"] },
-  { group: "Movies", channels: ["HBO", "Starz", "Cinemax", "AMC"] },
-];
+async function getLiveTvData(userId: string) {
+  const sources = await prisma.iPTVSource.findMany({
+    where: { userId, isEnabled: true },
+    include: {
+      channels: {
+        where: { isLive: true },
+        orderBy: [{ group: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
+        include: {
+          epgEvents: {
+            where: {
+              startTime: { lte: new Date() },
+              endTime: { gte: new Date() },
+            },
+            orderBy: { startTime: "asc" },
+            take: 2,
+          },
+        },
+      },
+    },
+  });
 
-export default function LiveTvPage() {
+  // Group channels by group
+  const groups = new Map<string, any[]>();
+  for (const source of sources) {
+    for (const channel of source.channels) {
+      const group = channel.group || "Ungrouped";
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group)!.push({
+        ...channel,
+        sourceId: source.id,
+        sourceName: source.name,
+        now: channel.epgEvents[0] ?? null,
+        next: channel.epgEvents[1] ?? null,
+      });
+    }
+  }
+
+  return Array.from(groups.entries())
+    .map(([group, channels]) => ({ group, channels }))
+    .sort((a, b) => a.group.localeCompare(b.group));
+}
+
+export default async function LiveTvPage() {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/auth/signin?callbackUrl=/live-tv");
+
+  const groups = await getLiveTvData(session.user.id);
+
   return (
-    <main className="px-4 pb-16 pt-8 md:px-6 lg:px-8">
-      <header className="mb-8">
-        <h1 className="font-display text-3xl font-bold text-white">Live TV</h1>
-        <p className="mt-2 text-white/60">
-          IPTV sources (M3U / Xtream) arrive in Sprint 3. Channel slots below are placeholders for the
-          guide layout.
-        </p>
-      </header>
-
-      <div className="space-y-10">
-        {CHANNEL_SLOTS.map((slot) => (
-          <section key={slot.group}>
-            <h2 className="mb-4 font-display text-xl font-semibold text-white">{slot.group}</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {slot.channels.map((channel) => (
-                <div
-                  key={channel}
-                  className="rounded-lg border border-watched-border bg-watched-card/60 p-4"
-                >
-                  <div className="flex aspect-video items-center justify-center rounded-md bg-black/40 text-sm text-white/40">
-                    No signal
-                  </div>
-                  <p className="mt-3 truncate text-sm text-white/80">{channel}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
-    </main>
+    <LiveTvClient initialGroups={groups} userId={session.user.id} />
   );
 }

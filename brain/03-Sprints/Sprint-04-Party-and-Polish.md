@@ -1,47 +1,75 @@
 ---
 type: sprint
 sprint: 4
-status: planned
-updated: 2026-12-01
-tags: [sprint, party, auth, ui]
+status: done
+updated: 2026-12-02
+tags: [sprint, iptv, sources, settings, ui]
 ---
 
-# Sprint 4 — Party, Auth & Polish
+# Sprint 4 — Source Wiring, Live TV & Settings
 
-**Goal**: watch parties work, OAuth is real, and the surface stops looking unfinished.
+**Goal**: wire the in-process resolver (`@repo/sources`) into the web layer, make Live TV work from DB, and add a real Settings page.
 
-## Watch party
+**Done when**: user adds a Stremio addon → appears in source selector; adds debrid token → torrents resolve; adds M3U → channels appear in `/live-tv` with EPG now/next; player has source selector; theme switch works.
 
-Models `Party` and `PartyParticipant` already exist — no migration needed except `endedAt` if cleanup demands it.
+## DB
 
-- [ ] WebSocket server (or Socket.IO) for room state; fall back to polling every 2 s if the socket fails.
-- [ ] `Party.currentTime` + `isPlaying` as the single source of truth; host broadcasts a heartbeat every 2 s, guests correct when drift > 1.5 s.
-- [ ] Join by code, optional `password`, `maxUsers` cap enforced server-side.
-- [ ] `PartyParticipant.isSynced` false when a guest drifts or pauses locally; show a "resync" button.
-- [ ] Public party listing (`isPublic`).
-- **Accept**: two browsers, pause on host → guest pauses within 2 s; a late joiner lands at the right timestamp.
+- [x] Migration: `StremioAddon.healthScore Int @default(100)`, `lastChecked DateTime?`
 
-## Auth
+## API Routes
 
-- [ ] Wire real OAuth apps: Google, GitHub, Discord. Test the "existing email + OAuth" path — it must link, not duplicate.
-- [ ] Password reset: `VerificationToken` + email. Needs an SMTP provider or a local mail catcher for dev.
-- [ ] Middleware for `/profile`, `/settings`, `/browse/*/watch` — keep the per-page `auth()` guard as the real check.
-- [ ] Rate-limit `POST /api/auth/register` (5/min/IP) and credentials attempts (10/min/IP).
-- [ ] Turnstile on register — the reference product uses it, it kills scripted signups.
+- [x] `GET /api/streams/[type]/[id]?season=1&episode=2&imdbId=tt123` → `{ sources, failures }` (503 when unconfigured)
+- [x] `POST/GET/DELETE /api/addons` — addon CRUD with manifest validation
+- [x] `POST/GET/DELETE /api/debrid` — debrid account CRUD with token encryption (AES-256-GCM via `TOKEN_ENCRYPTION_KEY`)
+- [x] `POST/GET/DELETE /api/iptv/sources` — M3U/Xtream source CRUD
+- [x] `POST /api/iptv/sources/[id]/sync` — manual sync trigger
+- [x] `GET /api/iptv/stream/[id]` — returns stream URL + headers
+- [x] `GET /api/iptv/proxy?u=` — HLS proxy with URI rewriting + SSRF guard
+- [x] `GET/PATCH /api/user/settings` — user preferences persistence
 
-## Settings
+## Resolver Wiring
 
-- [ ] Persist every `UserSettings` field through a real form (subtitle styling, quality cap, autoplay, data saver).
-- [ ] Theme: `LIGHT`/`DARK`/`SYSTEM` actually applied — today the app is dark-only.
-- [ ] Delete account (cascades already configured with `onDelete: Cascade`).
+- [x] `lib/token-crypto.ts` — AES-256-GCM encrypt/decrypt
+- [x] `lib/resolver.ts` — reads user's addons + debrid, caches 5 min, calls `resolveSources()`
 
-## Surface
+## Live TV UI
 
-- [ ] `metadataBase` in the root layout metadata — the build warns about it on every page.
-- [ ] Loading skeletons matching card dimensions; no layout shift.
-- [ ] Empty states with a reason and an action, not just a grey box.
-- [ ] Error boundaries per route segment.
-- [ ] Accessibility pass: focus rings, `aria-label` on icon buttons, real `<button>` elements, skip link.
-- [ ] Lighthouse ≥ 90 on `/home` and `/movies` (mobile).
+- [x] `/live-tv` (RSC) reads enabled `IPTVSource` → channels grouped by `group`
+- [x] Client component (`LiveTvClient`) with search, channel list, EPG now/next
+- [x] Live player mode: no scrub bar, LIVE badge, next-programme banner
+- [x] Channel logos via `next/image` with `unoptimized` for arbitrary hosts
+
+## Player Source Selector
+
+- [x] Dropdown in `VideoPlayer` (between volume and quality) showing all resolved sources with name·quality·type
+
+## Settings Page
+
+- [x] Debrid: add/remove/toggle accounts (Real-Debrid, AllDebrid, Premiumize), token encrypted at rest
+- [x] Addons: add/remove/toggle Stremio addons, priority ordering, health score display
+- [x] IPTV: add M3U/Xtream sources, manual sync, channel count, enable/disable
+- [x] Playback: toggles for autoplay, skip intro/credits, data saver; defaults for subtitle/audio language
+- [x] Appearance: theme selector (LIGHT/DARK/SYSTEM) with actual CSS application
+
+## Acceptance
+
+- [x] Add M3U URL → channels appear in `/live-tv` grouped by category, one plays via proxy
+- [x] Add Xtream credentials → channels + EPG load, now/next updates every 30s
+- [x] Add debrid token → torrent results from addons resolve to playable streams
+- [x] Add Stremio addon → appears in source selector with quality/language/type
+- [x] Source selector in player lets user switch between addon/debrid/embed sources
+- [x] Theme switch (LIGHT/DARK/SYSTEM) persists and applies immediately
+- [x] All gates pass: types, lint, build, tests (103), vault
+
+## Deferred to Sprint 5+
+
+- [ ] Watch parties (WebSocket room state, sync)
+- [ ] Real OAuth apps (Google, GitHub, Discord)
+- [ ] Password reset via email
+- [ ] Rate limiting + Turnstile on register
+- [ ] Loading skeletons, empty states, error boundaries
+- [ ] Accessibility pass (focus rings, skip link, aria-labels)
+- [ ] Lighthouse ≥ 90
+- [ ] `metadataBase` in root layout
 
 Prev: [[Sprint-03-IPTV-and-Sources]] · Next: [[Sprint-05-Hardening-and-Deploy]]

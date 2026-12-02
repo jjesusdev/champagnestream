@@ -9,12 +9,15 @@ export const StreamSourceSchema = z.object({
   subtitles: z.array(z.object({
     lang: z.string(),
     label: z.string(),
-    url: z.string().url(),
+    // Relative paths are legal: the app serves demo/curated tracks from /public.
+    url: z.string(),
     default: z.boolean(),
     format: z.enum(["vtt", "srt", "ass"]),
   })),
   url: z.string().url(),
   requiresAuth: z.boolean(),
+  /** Headers the media element cannot set; served by the proxy route instead. */
+  headers: z.record(z.string()).optional(),
   behaviorHints: z.object({
     notWebReady: z.boolean().optional(),
     bingeGroup: z.string().optional(),
@@ -156,3 +159,18 @@ export const ResolvedStreamSchema = z.object({
 });
 
 export type ResolvedStream = z.infer<typeof ResolvedStreamSchema>;
+export interface AddonSourceConfig {
+  manifestUrl: string;
+  name: string;
+  priority: number;
+}
+
+export interface ResolverFailure {
+  provider: string;
+  message: string;
+}
+
+export interface ResolverResult {
+  sources: StreamSource[];
+  failures: ResolverFailure[];
+}

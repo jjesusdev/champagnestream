@@ -31,6 +31,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "shaka-player": "4.7.0",
-    "zustand": "5.0.0"
+    "zustand": "5.0.0",
+    "@repo/sources": "workspace:*"
   }
 }

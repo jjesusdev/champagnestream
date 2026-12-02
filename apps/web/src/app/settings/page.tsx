@@ -1,52 +1,107 @@
+// language: TypeScript, file: apps/web/src/app/settings/page.tsx
+// Settings page with Debrid, Addons, IPTV, and User Preferences
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@repo/auth";
+import { prisma } from "@repo/db/client";
+import SettingsClient from "./SettingsClient";
 
 export const metadata: Metadata = {
   title: "Settings",
 };
 
+interface DebridAccount {
+  id: string;
+  type: "REAL_DEBRID" | "ALLDEBRID" | "PREMIUMIZE";
+  username: string | null;
+  email: string | null;
+  isActive: boolean;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+interface Addon {
+  id: string;
+  name: string;
+  manifestUrl: string;
+  isEnabled: boolean;
+  priority: number;
+  healthScore: number;
+  lastChecked: string | null;
+  createdAt: string;
+}
+
+interface IPTVSource {
+  id: string;
+  name: string;
+  type: "M3U" | "XTREAM";
+  url: string;
+  username: string | null;
+  password: string | null;
+  epgUrl: string | null;
+  isEnabled: boolean;
+  isGlobal: boolean;
+  lastSync: string | null;
+  channelCount: number;
+  createdAt: string;
+}
+
+interface UserSettings {
+  id: string;
+  theme: "LIGHT" | "DARK" | "SYSTEM";
+  language: string;
+  autoplay: boolean;
+  skipIntro: boolean;
+  skipCredits: boolean;
+  subtitleLanguage: string;
+  subtitleSize: number;
+  subtitleColor: string;
+  subtitleBackground: string;
+  audioLanguage: string;
+  playbackSpeed: number;
+  qualityPreference: string;
+  dataSaver: boolean;
+  notificationsEnabled: boolean;
+  emailNotifications: boolean;
+}
+
+function toISOString(date: Date | null): string | null {
+  return date ? date.toISOString() : null;
+}
+
+async function getSettingsData(userId: string) {
+  const [debridAccounts, addons, iptvSources, userSettings] = await Promise.all([
+    prisma.debridAccount.findMany({
+      where: { userId },
+      select: { id: true, type: true, username: true, email: true, isActive: true, expiresAt: true, createdAt: true },
+    }),
+    prisma.stremioAddon.findMany({
+      where: { userId },
+      orderBy: { priority: "desc" },
+    }),
+    prisma.iPTVSource.findMany({
+      where: { userId },
+      include: { channels: { select: { id: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.userSettings.findUnique({ where: { userId } }),
+  ]);
+
+  return {
+    debridAccounts: debridAccounts.map((a) => ({ ...a, expiresAt: toISOString(a.expiresAt), createdAt: toISOString(a.createdAt) })) as DebridAccount[],
+    addons: addons.map((a) => ({ ...a, lastChecked: toISOString(a.lastChecked), createdAt: toISOString(a.createdAt) })) as Addon[],
+    iptvSources: iptvSources.map((s) => ({ ...s, lastSync: toISOString(s.lastSync), createdAt: toISOString(s.createdAt), channelCount: s.channels.length })) as IPTVSource[],
+    userSettings: userSettings ? ({ ...userSettings, qualityPreference: userSettings.qualityPreference } as UserSettings) : null,
+  };
+}
+
 export default async function SettingsPage() {
   const session = await auth();
-
   if (!session?.user) redirect("/auth/signin");
 
-  return (
-    <main className="mx-auto max-w-3xl px-4 py-16 md:px-6">
-      <h1 className="mb-8 font-display text-3xl font-bold text-white">Settings</h1>
+  const data = await getSettingsData(session.user.id);
 
-      <section className="space-y-4 rounded-xl border border-watched-border bg-watched-card/60 p-6">
-        <h2 className="font-display text-xl font-semibold text-white">Account</h2>
-        <dl className="grid gap-3 text-sm">
-          <div className="flex justify-between gap-4">
-            <dt className="text-white/50">Name</dt>
-            <dd className="text-white">{session.user.name ?? "—"}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-white/50">Email</dt>
-            <dd className="text-white">{session.user.email}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-white/50">Role</dt>
-            <dd className="capitalize text-white">{session.user.role.toLowerCase()}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-white/50">Plan</dt>
-            <dd className="capitalize text-white">{session.user.plan.toLowerCase()}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="mt-6 space-y-3 rounded-xl border border-watched-border bg-watched-card/60 p-6">
-        <h2 className="font-display text-xl font-semibold text-white">Playback</h2>
-        <p className="text-sm text-white/60">
-          Player preferences (subtitle language, quality cap, autoplay) land with the player in Sprint 2.
-        </p>
-        <Link href="/profile" className="inline-block text-sm text-watched-red hover:underline">
-          View profile →
-        </Link>
-      </section>
-    </main>
-  );
+  return <SettingsClient initialData={data} userId={session.user.id} />;
 }

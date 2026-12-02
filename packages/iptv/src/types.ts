@@ -32,6 +32,7 @@ export const IPTVChannelSchema = z.object({
   referrer: z.string().optional(),
   userAgent: z.string().optional(),
   sourceId: z.string().optional(),
+  sortOrder: z.number().optional(),
 });
 
 export type IPTVChannel = z.infer<typeof IPTVChannelSchema>;
@@ -90,6 +91,9 @@ export const XMLTVProgrammeSchema = z.object({
     system: z.string().optional(),
     value: z.string(),
   })).optional(),
+  /** Decoded from `episode-num system="xmltv_ns"`; 1-based like the rest of the app. */
+  season: z.number().optional(),
+  episode: z.number().optional(),
   "video-present": z.string().optional(),
   "audio-present": z.string().optional(),
   "previously-shown": z.string().optional(),

@@ -317,6 +317,31 @@ export function VideoPlayer({
           />
         </label>
 
+        {/* Source selector - allows switching between different providers/qualities */}
+        {sources.length > 1 ? (
+          <label className="flex items-center gap-2">
+            <span className="text-xs uppercase tracking-wide text-white/50">Source</span>
+            <select
+              value={index}
+              onChange={(event) => {
+                const next = Number.parseInt(event.target.value, 10);
+                if (next !== index) {
+                  resumed.current = false;
+                  setIndex(next);
+                }
+              }}
+              className="rounded-md border border-watched-border bg-watched-card px-2 py-1 text-xs text-white"
+              aria-label="Video source"
+            >
+              {sources.map((src, i) => (
+                <option key={src.id} value={i}>
+                  {src.name} · {src.quality} · {src.type}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+
         {levels.length > 1 ? (
           <label className="flex items-center gap-2">
             <span className="text-xs uppercase tracking-wide text-white/50">Quality</span>
