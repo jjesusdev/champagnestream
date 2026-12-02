@@ -59,10 +59,9 @@ Turnstile missing token and failing token both return 400.
 
 ## Known gaps (not hidden)
 
-1. **Email credentials**: the Resend integration is complete and unit-tested, but
-   `RESEND_API_KEY` and `EMAIL_FROM` are empty. Create a Resend account, verify a
-   domain (or use `onboarding@resend.dev` for testing) and set both variables.
-   `/api/health` reports `email: not_configured` until then.
+1. **Email sender**: Resend is configured locally with a send-only key and
+   `onboarding@resend.dev`, which only delivers to the account owner's address.
+   Production needs a verified domain and a new `EMAIL_FROM`.
 2. **OAuth credentials**: Google is configured locally. GitHub and Discord are
    wired but have no client IDs.
 3. **Turnstile keys**: not obtained yet; the check is skipped while the secret is

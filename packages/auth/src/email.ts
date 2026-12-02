@@ -106,6 +106,11 @@ export async function sendPasswordResetEmail(
       return { delivered: false, reason: "send-failed" };
     }
 
+    const data = (await response.json().catch(() => ({}))) as { id?: string };
+    console.info(
+      `[auth] password reset email accepted by Resend${data.id ? ` (id=${data.id})` : ""}`
+    );
+
     return { delivered: true };
   } catch (error) {
     console.error(

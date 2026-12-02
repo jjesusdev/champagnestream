@@ -88,11 +88,37 @@ Starting it in the background so it survives the call:
 setsid nohup pnpm --filter web dev > /tmp/opencode/dev.log 2>&1 < /dev/null &
 ```
 
-## 4. Prisma reads `.env` relative to the schema
+## 4. `.env` files: one file, three symlinks
 
-`prisma validate`, `migrate`, `db pull` all resolve `.env` from the schema location or cwd. The repo-root `.env` is **not** seen. `packages/db/.env` must exist (copy of the root one).
+Both Prisma and Next.js resolve `.env` from their own working directory, not
+from the repo root:
 
-Same class of problem, different tool: **Next.js only reads `.env` from the app directory**, so `apps/web/.env` and `apps/docs/.env` are copies. Four copies total. When a secret changes, change all four or chase a ghost.
+- `prisma` (run in `packages/db`) reads `packages/db/.env`.
+- Next.js reads `apps/web/.env` and `apps/docs/.env`.
+
+So the repo root `.env` is the single source of truth and the other three are
+symlinks to it:
+
+```bash
+apps/web/.env    -> ../../.env
+apps/docs/.env   -> ../../.env
+packages/db/.env -> ../../.env
+```
+
+Edit only the root `.env`; every consumer sees the change. If a tool ever
+replaces one of these files with a regular file, recreate the symlink — otherwise
+you will chase a secret that "is set" but never reaches the process.
+
+All four paths are gitignored; production values live in the Vercel dashboard.
+
+## 4b. Email delivery (Resend)
+
+`packages/auth/src/email.ts` posts to `https://api.resend.com/emails` with
+`RESEND_API_KEY` and `EMAIL_FROM`. With `onboarding@resend.dev` as the sender,
+Resend only delivers to the email address that owns the account. Verify a domain
+before production. The current key is send-only, so `GET /emails/:id` returns
+`401 restricted_api_key` — that is expected, not a bug.
+
 
 ## 5. TS2742 with declaration emit
 
