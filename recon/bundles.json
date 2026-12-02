@@ -1,0 +1,17 @@
+{
+  "scripts": [
+    "https://m.voltality.xyz/_next/static/chunks/588fe8da-0002c50e2ee7cd8d.js",
+    "https://m.voltality.xyz/_next/static/chunks/3014-a883e5636b2d4f0d.js",
+    "https://m.voltality.xyz/_next/static/chunks/main-app-19dee6e7b1592728.js",
+    "https://m.voltality.xyz/_next/static/chunks/polyfills-42372ed130431b0a.js",
+    "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
+    "https://m.voltality.xyz/_next/static/chunks/webpack-4d9723b7b813cc16.js",
+    "https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092",
+    "https://watched.cx/_r/script.js?siteId=6a1d52bedba6"
+  ],
+  "styles": [
+    "https://m.voltality.xyz/_next/static/css/2be2bce148f5d47f.css",
+    "https://m.voltality.xyz/_next/static/css/471a83b618cd2b48.css",
+    "https://m.voltality.xyz/_next/static/css/d4105500632f2e97.css"
+  ]
+}

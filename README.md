@@ -5,7 +5,7 @@ A full-featured streaming platform clone with Movies, TV Shows, Anime, and Live 
 ## Architecture
 
 ```
-watched-clone/
+champagnestream/
 ├── apps/
 │   ├── web/              # Next.js 14 (App Router) - Frontend
 │   ├── api/              # FastAPI - Source resolution, Debrid, Embeds

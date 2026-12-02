@@ -1,0 +1,146 @@
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+const OUT_DIR = path.join(__dirname, 'recon-output');
+fs.mkdirSync(path.join(OUT_DIR, 'bundles'), { recursive: true });
+
+const TARGET = 'https://watched.cx';
+
+async function run() {
+  const browser = await chromium.launch({ headless: false });
+  
+  const authPath = path.join(OUT_DIR, 'auth-state.json');
+  const context = await browser.newContext({
+    recordHar: { path: path.join(OUT_DIR, 'watched.har'), omitContent: false },
+    viewport: { width: 1920, height: 1080 },
+    locale: 'en-US',
+    timezoneId: 'America/Argentina/Buenos_Aires',
+    storageState: fs.existsSync(authPath) ? authPath : undefined,
+  });
+
+  const page = await context.newPage();
+  const networkLog = [];
+  const consoleLog = [];
+  const wsConnections = [];
+  const graphqlOps = [];
+
+  page.on('request', req => {
+    networkLog.push({
+      url: req.url(),
+      method: req.method(),
+      headers: req.headers(),
+      postData: req.postData(),
+      resourceType: req.resourceType(),
+      timestamp: Date.now(),
+    });
+  });
+
+  page.on('response', async res => {
+    const req = res.request();
+    const entry = networkLog.find(n => n.url === req.url() && !n.response);
+    if (entry) {
+      entry.response = {
+        status: res.status(),
+        headers: res.headers(),
+        contentType: res.headers()['content-type'] || '',
+        size: parseInt(res.headers()['content-length'] || '0', 10),
+      };
+      if (res.url().includes('/api/') || res.url().includes('/graphql') || res.url().includes('/trpc')) {
+        try { entry.body = await res.json(); } catch { entry.body = await res.text().catch(() => ''); }
+      }
+    }
+    if (res.url().includes('/graphql') || req.postData()?.includes('query') || req.postData()?.includes('mutation')) {
+      try {
+        const vars = req.postData() ? JSON.parse(req.postData()) : {};
+        const respBody = await res.json().catch(() => null);
+        graphqlOps.push({ url: res.url(), query: vars.query, variables: vars.variables, response: respBody });
+      } catch {}
+    }
+  });
+
+  page.on('console', msg => {
+    consoleLog.push({ type: msg.type(), text: msg.text(), location: msg.location() });
+  });
+
+  page.on('websocket', ws => {
+    wsConnections.push({ url: ws.url() });
+    ws.on('framesent', f => wsConnections.push({ type: 'sent', payload: f.payload }));
+    ws.on('framereceived', f => wsConnections.push({ type: 'received', payload: f.payload }));
+  });
+
+  console.log('\n=== TRIGGERING NETWORK CAPTURE ===');
+  
+  // Visit key pages to capture API calls
+  const keyPages = ['/home', '/movies', '/shows', '/live-tv'];
+  for (const p of keyPages) {
+    console.log(`Visiting ${p}...`);
+    await page.goto(`${TARGET}${p}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForTimeout(3000);
+    await page.evaluate(() => window.scrollBy(0, document.body.scrollHeight));
+    await page.waitForTimeout(2000);
+  }
+
+  // Try to trigger player loads
+  console.log('\n=== TRYING TO TRIGGER PLAYER/API CALLS ===');
+  // Click first movie/show card if exists
+  await page.locator('[class*="card"], [class*="poster"], [class*="item"]').first().click({ timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  
+  // Try live TV
+  await page.goto(`${TARGET}/live-tv`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForTimeout(3000);
+  await page.locator('[class*="channel"], [class*="stream"]').first().click({ timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+
+  // Dump all captured data
+  console.log('\n=== DUMPING CAPTURED DATA ===');
+  fs.writeFileSync(path.join(OUT_DIR, 'network.json'), JSON.stringify(networkLog, null, 2));
+  console.log(`network.json: ${networkLog.length} requests`);
+  
+  fs.writeFileSync(path.join(OUT_DIR, 'console.json'), JSON.stringify(consoleLog, null, 2));
+  console.log(`console.json: ${consoleLog.length} entries`);
+  
+  fs.writeFileSync(path.join(OUT_DIR, 'websockets.json'), JSON.stringify(wsConnections, null, 2));
+  console.log(`websockets.json: ${wsConnections.length} entries`);
+  
+  fs.writeFileSync(path.join(OUT_DIR, 'graphql-ops.json'), JSON.stringify(graphqlOps, null, 2));
+  console.log(`graphql-ops.json: ${graphqlOps.length} operations`);
+
+  // Download bundles
+  const scripts = await page.evaluate(() => Array.from(document.querySelectorAll('script[src]')).map(s => s.src));
+  const styles = await page.evaluate(() => Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(l => l.href));
+  fs.writeFileSync(path.join(OUT_DIR, 'bundles.json'), JSON.stringify({ scripts, styles }, null, 2));
+
+  let downloaded = 0;
+  for (const url of scripts) {
+    if (url.includes('_next/static/chunks/')) {
+      try {
+        const resp = await page.request.get(url);
+        const fname = url.split('/').pop().split('?')[0];
+        fs.writeFileSync(path.join(OUT_DIR, 'bundles', fname), await resp.text());
+        console.log(`  Downloaded: ${fname}`);
+        downloaded++;
+      } catch (e) {
+        console.log(`  Failed: ${url}`, e.message);
+      }
+    }
+  }
+
+  // Also download CSS
+  for (const url of styles) {
+    if (url.includes('_next/static/css/')) {
+      try {
+        const resp = await page.request.get(url);
+        const fname = url.split('/').pop().split('?')[0];
+        fs.writeFileSync(path.join(OUT_DIR, 'bundles', fname), await resp.text());
+        console.log(`  Downloaded CSS: ${fname}`);
+      } catch (e) {}
+    }
+  }
+
+  await browser.close();
+  console.log(`\n✅ Done. Downloaded ${downloaded} JS bundles. Output in: ${OUT_DIR}`);
+}
+
+run().catch(console.error);

@@ -1,5 +1,5 @@
 {
-  "name": "watched-clone",
+  "name": "champagnestream",
   "private": true,
   "scripts": {
     "build": "turbo run build",

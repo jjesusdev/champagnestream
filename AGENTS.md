@@ -1,4 +1,4 @@
-# watched-clone — agent instructions
+# champagnestream — agent instructions
 
 This file is the machine entry point. The project brain is an Obsidian vault at `brain/`.
 
