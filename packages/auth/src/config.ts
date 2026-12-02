@@ -6,6 +6,7 @@ import Discord from "next-auth/providers/discord";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@repo/db";
 import { compare, hash } from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { Role, Plan } from "@prisma/client";
 
@@ -238,6 +239,97 @@ export async function updatePassword(userId: string, currentPassword: string, ne
     where: { id: userId },
     data: { passwordHash },
   });
+
+  return { success: true };
+}
+
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
+
+const resetRequestSchema = z.object({
+  email: z.string().email(),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().min(32).max(128),
+  password: z.string().min(8).max(100),
+});
+
+/**
+ * Creates a single-use password reset token.
+ *
+ * The response is intentionally identical for unknown and known emails so the
+ * endpoint cannot be used to enumerate accounts. The raw token is only returned
+ * outside production (or when AUTH_EXPOSE_RESET_TOKEN=true) because no email
+ * transport is configured yet; in production it is withheld and the operator
+ * must deliver it out of band.
+ */
+export async function requestPasswordReset(email: string): Promise<{ token?: string }> {
+  const parsed = resetRequestSchema.safeParse({ email });
+  if (!parsed.success) {
+    throw new Error("Invalid email address");
+  }
+
+  const normalized = parsed.data.email.toLowerCase();
+  const user = await prisma.user.findUnique({
+    where: { email: normalized },
+    select: { id: true, passwordHash: true },
+  });
+
+  if (!user || !user.passwordHash) {
+    return {};
+  }
+
+  const token = randomBytes(32).toString("hex");
+  const expires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+
+  await prisma.$transaction([
+    prisma.verificationToken.deleteMany({ where: { identifier: normalized } }),
+    prisma.verificationToken.create({ data: { identifier: normalized, token, expires } }),
+  ]);
+
+  const exposeToken =
+    process.env.NODE_ENV !== "production" || process.env.AUTH_EXPOSE_RESET_TOKEN === "true";
+
+  return exposeToken ? { token } : {};
+}
+
+/**
+ * Consumes a password reset token and replaces the account password.
+ * Tokens are single use and expire after one hour.
+ */
+export async function resetPassword(token: string, newPassword: string) {
+  const parsed = resetPasswordSchema.safeParse({ token, password: newPassword });
+  if (!parsed.success) {
+    throw new Error("Invalid reset request");
+  }
+
+  const record = await prisma.verificationToken.findUnique({
+    where: { token: parsed.data.token },
+  });
+
+  if (!record || record.expires.getTime() <= Date.now()) {
+    if (record) {
+      await prisma.verificationToken.deleteMany({ where: { token: record.token } });
+    }
+    throw new Error("Reset link is invalid or has expired");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email: record.identifier },
+    select: { id: true },
+  });
+
+  if (!user) {
+    await prisma.verificationToken.deleteMany({ where: { token: record.token } });
+    throw new Error("Reset link is invalid or has expired");
+  }
+
+  const passwordHash = await hash(parsed.data.password, 12);
+
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+    prisma.verificationToken.deleteMany({ where: { identifier: record.identifier } }),
+  ]);
 
   return { success: true };
 }

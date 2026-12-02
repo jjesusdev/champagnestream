@@ -135,6 +135,9 @@ importers:
       tailwind-merge:
         specifier: 2.6.0
         version: 2.6.0
+      zod:
+        specifier: 3.24.2
+        version: 3.24.2
       zustand:
         specifier: 5.0.0
         version: 5.0.0(@types/react@18.3.18)(react@18.3.1)
@@ -199,9 +202,15 @@ importers:
       bcryptjs:
         specifier: 2.4.3
         version: 2.4.3
+      next:
+        specifier: 14.2.15
+        version: 14.2.15(@babel/core@8.0.1)(@opentelemetry/api@1.10.0)(@playwright/test@1.46.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       next-auth:
         specifier: 5.0.0-beta.25
-        version: 5.0.0-beta.25(next@14.2.15(@babel/core@8.0.1)(@opentelemetry/api@1.10.0)(@playwright/test@1.46.1)(react-dom@18.3.1(react@19.2.8))(react@19.2.8))(react@19.2.8)
+        version: 5.0.0-beta.25(next@14.2.15(@babel/core@8.0.1)(@opentelemetry/api@1.10.0)(@playwright/test@1.46.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react@18.3.1)
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
       zod:
         specifier: 3.24.2
         version: 3.24.2
@@ -218,6 +227,9 @@ importers:
       '@types/node':
         specifier: 22.15.0
         version: 22.15.0
+      '@types/react':
+        specifier: 18.3.18
+        version: 18.3.18
       eslint:
         specifier: 10.9.1
         version: 10.9.1(jiti@1.21.7)(supports-color@8.1.1)
@@ -7381,11 +7393,11 @@ snapshots:
 
   negotiator@0.6.3: {}
 
-  next-auth@5.0.0-beta.25(next@14.2.15(@babel/core@8.0.1)(@opentelemetry/api@1.10.0)(@playwright/test@1.46.1)(react-dom@18.3.1(react@19.2.8))(react@19.2.8))(react@19.2.8):
+  next-auth@5.0.0-beta.25(next@14.2.15(@babel/core@8.0.1)(@opentelemetry/api@1.10.0)(@playwright/test@1.46.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react@18.3.1):
     dependencies:
       '@auth/core': 0.37.2
-      next: 14.2.15(@babel/core@8.0.1)(@opentelemetry/api@1.10.0)(@playwright/test@1.46.1)(react-dom@18.3.1(react@19.2.8))(react@19.2.8)
-      react: 19.2.8
+      next: 14.2.15(@babel/core@8.0.1)(@opentelemetry/api@1.10.0)(@playwright/test@1.46.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      react: 18.3.1
 
   next-auth@5.0.0-beta.25(next@14.2.15(@babel/core@8.0.1)(@opentelemetry/api@1.9.1)(@playwright/test@1.46.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react@18.3.1):
     dependencies:
@@ -7393,7 +7405,7 @@ snapshots:
       next: 14.2.15(@babel/core@8.0.1)(@opentelemetry/api@1.9.1)(@playwright/test@1.46.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react: 18.3.1
 
-  next@14.2.15(@babel/core@8.0.1)(@opentelemetry/api@1.10.0)(@playwright/test@1.46.1)(react-dom@18.3.1(react@19.2.8))(react@19.2.8):
+  next@14.2.15(@babel/core@8.0.1)(@opentelemetry/api@1.10.0)(@playwright/test@1.46.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
     dependencies:
       '@next/env': 14.2.15
       '@swc/helpers': 0.5.5
@@ -7401,9 +7413,9 @@ snapshots:
       caniuse-lite: 1.0.30001809
       graceful-fs: 4.2.12
       postcss: 8.4.31
-      react: 19.2.8
-      react-dom: 18.3.1(react@19.2.8)
-      styled-jsx: 5.1.1(@babel/core@8.0.1)(react@19.2.8)
+      react: 18.3.1
+      react-dom: 18.3.1(react@18.3.1)
+      styled-jsx: 5.1.1(@babel/core@8.0.1)(react@18.3.1)
     optionalDependencies:
       '@next/swc-darwin-arm64': 14.2.15
       '@next/swc-darwin-x64': 14.2.15
@@ -7706,12 +7718,6 @@ snapshots:
     dependencies:
       loose-envify: 1.4.0
       react: 18.3.1
-      scheduler: 0.23.2
-
-  react-dom@18.3.1(react@19.2.8):
-    dependencies:
-      loose-envify: 1.4.0
-      react: 19.2.8
       scheduler: 0.23.2
 
   react-dom@19.2.8(react@19.2.8):
@@ -8056,13 +8062,6 @@ snapshots:
     dependencies:
       client-only: 0.0.1
       react: 18.3.1
-    optionalDependencies:
-      '@babel/core': 8.0.1
-
-  styled-jsx@5.1.1(@babel/core@8.0.1)(react@19.2.8):
-    dependencies:
-      client-only: 0.0.1
-      react: 19.2.8
     optionalDependencies:
       '@babel/core': 8.0.1
 

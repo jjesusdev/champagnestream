@@ -51,6 +51,23 @@ Stop: `$PGROOT/bin/pg_ctl -D $PGDATA stop`.
 
 **Use `127.0.0.1`, never `localhost`.** `listen_addresses` is bound to IPv4 only; `localhost` can resolve to `::1` and the connection silently fails.
 
+### Fallback: Ubuntu packages, no network to GitHub
+
+`brain/scripts/dev-postgres.sh` runs a user-space PostgreSQL 18 built from the
+Ubuntu packages (`apt-get download` works without sudo). It lives in
+`~/.local/share/champagnestream-pg` and patches the hardcoded
+`/usr/share/postgresql/18` path to a writable location, because the binaries are
+compiled for a system install.
+
+```bash
+brain/scripts/dev-postgres.sh init     # first time only
+brain/scripts/dev-postgres.sh start    # later
+brain/scripts/dev-postgres.sh status
+brain/scripts/dev-postgres.sh psql -c "select 1"
+```
+
+Set `PGPORT=5433` to run it alongside the portable install.
+
 ## 2b. `/tmp` gets swept — Postgres and its data disappear
 
 Symptom: `P1001 Can't reach database server at 127.0.0.1:5432`, and `/tmp/opencode/pg` no longer exists at all. Nothing is wrong with the config: the temporary tree was cleaned. Re-run the full recipe in §2 — download, `initdb`, start, `createdb`, then `migrate deploy` + `db:seed`. About two minutes.

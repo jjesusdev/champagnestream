@@ -53,9 +53,14 @@ export default function SignInPage() {
         </div>
 
         <div className="space-y-2">
-          <label htmlFor="password" className="text-sm text-white/70">
-            Password
-          </label>
+          <div className="flex items-center justify-between">
+            <label htmlFor="password" className="text-sm text-white/70">
+              Password
+            </label>
+            <Link href="/auth/forgot-password" className="text-xs text-white/50 hover:text-watched-red">
+              Forgot password?
+            </Link>
+          </div>
           <input
             id="password"
             type="password"

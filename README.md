@@ -1,27 +1,30 @@
-# Watched.cx Clone
+# champagnestream
 
-A full-featured streaming platform clone with Movies, TV Shows, Anime, and Live TV (IPTV) support.
+A streaming platform: Movies, TV Shows, Anime and Live TV (IPTV), with watch
+parties, source resolution and a full auth stack.
 
 ## Architecture
 
 ```
 champagnestream/
 ├── apps/
-│   ├── web/              # Next.js 14 (App Router) - Frontend
-│   ├── api/              # FastAPI - Source resolution, Debrid, Embeds
-│   ├── catalog-svc/      # Go - TMDB/AniList sync, catalog API
-│   ├── iptv-svc/         # Go - M3U/EPG/Xtream parsing
-│   └── worker/           # BullMQ - Background jobs
+│   ├── web/              # Next.js 14 (App Router) — the product
+│   └── docs/             # Next.js docs site
 ├── packages/
 │   ├── ui/               # shadcn/ui + custom components
 │   ├── player/           # Video player (hls.js + Shaka)
 │   ├── catalog/          # TMDB/AniList clients
 │   ├── iptv/             # M3U/EPG/Xtream parsers
 │   ├── sources/          # Stremio/Debrid/Embed resolvers
-│   ├── auth/             # NextAuth.js v5 + JWT
+│   ├── auth/             # NextAuth.js v5 + JWT + password reset
 │   ├── db/               # Prisma + PostgreSQL
-│   └── shared/           # Types, utils, constants
+│   ├── eslint-config/    # Shared ESLint config
+│   └── typescript-config/# Shared tsconfig
+└── brain/                # Project vault: decisions, sprints, ops notes
 ```
+
+Everything is TypeScript. `apps/web` imports the packages as source
+(`main: ./src/index.ts`), so there is no separate package build step.
 
 ## Quick Start
 
@@ -29,85 +32,84 @@ champagnestream/
 
 - Node.js 22.23.4+
 - pnpm 11+
-- Docker & Docker Compose
-- PostgreSQL (via Docker)
-- Redis (via Docker)
+- PostgreSQL 16+ (local, Docker, or hosted)
 
 ### Setup
 
 ```bash
-# 1. Install dependencies
 pnpm install
 
-# 2. Start infrastructure
-docker-compose up -d
-
-# 3. Copy environment
 cp .env.example .env
-# Edit .env with your keys
+# Fill in DATABASE_URL, NEXTAUTH_SECRET, OAuth keys, TMDB_API_KEY
 
-# 4. Setup database
 pnpm --filter @repo/db db:generate
 pnpm --filter @repo/db db:push
 pnpm --filter @repo/db db:seed
 
-# 5. Start development
 pnpm dev
 ```
 
-### Required Environment Variables
+`docker-compose.yml` starts Postgres and Redis if Docker is available. On a
+machine without Docker, `brain/scripts/dev-postgres.sh` runs a user-space
+PostgreSQL (see `brain/05-Ops/Environment-and-Gotchas.md`).
+
+### Environment Variables
 
 | Variable | Description |
 |----------|-------------|
-| `DATABASE_URL` | PostgreSQL connection string |
-| `NEXTAUTH_SECRET` | 32+ char secret for JWT |
+| `DATABASE_URL` | PostgreSQL connection string (use `127.0.0.1`, not `localhost`) |
+| `NEXTAUTH_SECRET` | 32+ char secret for JWT sessions |
+| `NEXTAUTH_URL` | Public base URL, e.g. `http://localhost:3000` |
 | `TMDB_API_KEY` | TMDB API key (v3) |
-| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth secret |
-| `GITHUB_CLIENT_ID` | GitHub OAuth client ID |
-| `GITHUB_CLIENT_SECRET` | GitHub OAuth secret |
-| `DISCORD_CLIENT_ID` | Discord OAuth client ID |
-| `DISCORD_CLIENT_SECRET` | Discord OAuth secret |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth (optional) |
+| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Discord OAuth (optional) |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile on register (optional) |
+| `REDIS_URL` | Redis for cache/rate limiting (optional) |
+
+## Auth
+
+- **Credentials**: email + password, bcrypt hashes, 8 char minimum.
+- **OAuth**: Google (configured), GitHub and Discord (wired, need credentials).
+- **Password reset**: `/auth/forgot-password` → single-use token in
+  `VerificationToken` (1 hour TTL) → `/auth/reset-password?token=…`.
+  No email transport is configured yet, so outside production the reset token is
+  returned by `POST /api/auth/forgot-password` for testing. Set
+  `AUTH_EXPOSE_RESET_TOKEN=true` to expose it in production too (not recommended).
+- **Turnstile**: enforced server-side in `POST /api/auth/register` whenever
+  `TURNSTILE_SECRET_KEY` is set. Without it the check is skipped, so local dev
+  needs no Cloudflare account.
 
 ## Features
 
-- **Movies/TV/Anime Catalog** - TMDB + AniList integration
-- **Live TV (IPTV)** - M3U, Xtream Codes, EPG (XMLTV)
-- **Video Player** - HLS (hls.js) + DASH (Shaka Player) + Widevine DRM
-- **Source Resolution** - Stremio addons, Debrid (RD/AD/PM), Embed extractors
-- **Auth** - Email/password + OAuth (Google, GitHub, Discord)
-- **User Features** - Favorites, History, Continue Watching, Watch Together
-- **Admin** - Source management, User management, Analytics
+- **Movies/TV/Anime catalog** — TMDB + AniList integration
+- **Live TV (IPTV)** — M3U, Xtream Codes, EPG (XMLTV)
+- **Video player** — HLS (hls.js) + DASH (Shaka Player)
+- **Source resolution** — Stremio addons, Debrid (RD/AD/PM), embed extractors
+- **Watch parties** — Socket.IO room state, host heartbeat, drift correction
+- **User features** — favorites, history, continue watching, settings
 
 ## Development
 
 ```bash
-# Run all dev servers
-pnpm dev
+pnpm dev                      # all apps
+pnpm --filter web dev         # web only
 
-# Run specific app
-pnpm --filter web dev
-pnpm --filter api dev
-
-# Database commands
-pnpm --filter @repo/db db:studio
-pnpm --filter @repo/db db:migrate
-
-# Lint & Typecheck
-pnpm lint
 pnpm check-types
-
-# Build
+pnpm lint
+pnpm test
 pnpm build
+pnpm check:vault              # brain/ vault integrity
 ```
 
 ## Deployment
 
-- **Frontend**: Vercel (Next.js)
-- **API Services**: Fly.io / Railway
-- **Database**: Neon / Supabase / Managed PostgreSQL
+- **Web**: Vercel
+- **Database**: Neon / Supabase / any managed PostgreSQL
 - **Cache**: Upstash Redis
-- **CDN/Edge**: Cloudflare (WAF, Turnstile, Cache)
+- **CDN/Edge**: Cloudflare
+
+Run `prisma migrate deploy` as the release step in production — never `db push`.
 
 ## License
 
